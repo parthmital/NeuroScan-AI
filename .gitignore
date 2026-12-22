@@ -42,6 +42,8 @@ Frontend/dist/
 Frontend/build/
 Frontend/.vite/
 Frontend/coverage/
+Frontend/playwright-report/
+Frontend/test-results/
 
 # Package manager and build logs
 *.log

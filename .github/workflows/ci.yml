@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
           cache: pip
@@ -44,7 +44,9 @@ jobs:
       - name: Static security analysis
         run: bandit -q -r neuroscan main.py
       - name: Dependency audit
-        run: pip-audit -r requirements.txt -r requirements-dev.txt
+        # CVE-2026-137940: Pillow 13.0.0, no fixed release. Only ImageMath is affected and nothing here
+        # calls it (SECURITY.md, R10). Remove the exception when Pillow publishes a fix.
+        run: pip-audit -r requirements.txt -r requirements-dev.txt --ignore-vuln CVE-2026-137940
 
   frontend:
     runs-on: ubuntu-24.04
@@ -56,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: Frontend/.nvmrc
           cache: npm
@@ -68,6 +70,35 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=moderate
 
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: Backend/requirements*.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: Frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Install backend (CPU-only PyTorch)
+        run: pip install -r ../Backend/requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Install frontend
+        run: npm ci
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser journeys and accessibility
+        run: npm run test:e2e
+
   format:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -75,7 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: Frontend/.nvmrc
           cache: npm
