@@ -196,6 +196,43 @@ def test_oversized_volume_header_rejected_without_reading_data(tmp_path: Path) -
         volumes.validate_volume(path)
 
 
+def test_truncated_volume_rejected(tmp_path: Path) -> None:
+    import nibabel
+
+    path = tmp_path / "cut.nii"
+    complete = nibabel.Nifti1Image(np.zeros((8, 8, 4), dtype=np.int16), np.eye(4)).to_bytes()
+    path.write_bytes(complete)
+    assert volumes.validate_volume(path) == (8, 8, 4)
+    path.write_bytes(complete[:-1])
+    with pytest.raises(volumes.InvalidVolumeError, match="incomplete"):
+        volumes.validate_volume(path)
+
+
+@pytest.mark.parametrize("codes", ["LPS", "RAS", "LAS", "RPS", "PLS", "ASR"])
+def test_displayed_slices_are_radiological_for_any_storage_order(
+    tmp_path: Path, codes: str
+) -> None:
+    """A flipped slice would show a lesion on the wrong side of the patient."""
+    import nibabel
+    from nibabel import orientations
+
+    ras = np.zeros((10, 12, 6), dtype=np.uint8)
+    ras[8, 10, :] = 1  # Right, anterior.
+    order = orientations.ornt_transform(
+        orientations.axcodes2ornt("RAS"), orientations.axcodes2ornt(codes)
+    )
+    image = nibabel.Nifti1Image(ras, np.eye(4)).as_reoriented(order)
+    path = tmp_path / "case.nii"
+    nibabel.save(image, path)
+    if codes == "ASR":  # Sagittal storage: shown as stored, without failing.
+        assert volumes.render_mask_slice(path, 0).ndim == 3
+        return
+    grey = volumes.render_slice(path, 3)[0][..., 0]
+    assert grey.shape == (12, 10)
+    assert np.argwhere(grey > 0).tolist() == [[1, 1]]  # Top left on screen.
+    assert np.argwhere(volumes.render_mask_slice(path, 3)[..., 0]).tolist() == [[1, 1]]
+
+
 def test_four_dimensional_series_uses_first_frame(tmp_path: Path) -> None:
     import nibabel
 
