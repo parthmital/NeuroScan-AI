@@ -164,7 +164,7 @@ Pinned in [`Backend/requirements.txt`](Backend/requirements.txt) (runtime) and [
 
 | Package                                              | Version                    | Role in this project                                                                                      |
 | ---------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| FastAPI, Starlette, Uvicorn                          | 0.167.0, 1.10.0, 0.56.0    | HTTP API, middleware, ASGI server                                                                         |
+| FastAPI, Starlette, Uvicorn                          | 0.168.1, 1.10.0, 0.57.0    | HTTP API, middleware, ASGI server                                                                         |
 | SQLModel, SQLAlchemy                                 | 0.0.50, 2.0.59             | Tables (`User`, `Scan`) and sessions                                                                      |
 | Alembic                                              | 1.20.1                     | Versioned schema migrations, applied at start-up                                                          |
 | Pydantic, email-validator                            | 2.14.4, 2.4.0              | Request validation and settings                                                                           |
@@ -186,12 +186,12 @@ Ranges from [`Frontend/package.json`](Frontend/package.json); exact versions are
 | ------------------------------------------------------- | ---------------- | --------------------------------------------------------- |
 | React, React DOM                                        | ^19.3.1          | UI                                                        |
 | TypeScript (strict mode)                                | ~6.0.3           | Type checking                                             |
-| Vite with `@vitejs/plugin-react-swc`                    | ^8.4.2           | Dev server with `/api` proxy, production build            |
+| Vite with `@vitejs/plugin-react-swc`                    | ^8.4.4           | Dev server with `/api` proxy, production build            |
 | vite-plugin-glsl                                        | ^1.6.4           | Loads the `.glsl` shaders that vtk.js imports             |
 | React Router DOM                                        | ^7.18.7          | Client-side routing                                       |
 | TanStack React Query                                    | ^5.108.7         | Scan queries, polling while processing, mutations         |
 | Tailwind CSS 4, Radix UI primitives                     | see file         | Styling and accessible components in `src/components/ui/` |
-| @kitware/vtk.js, nifti-reader-js                        | ^38.2.19, ^0.8.1 | Volume parsing and 3D rendering in the viewer             |
+| @kitware/vtk.js, nifti-reader-js                        | ^38.2.20, ^0.8.1 | Volume parsing and 3D rendering in the viewer             |
 | Recharts, sonner, lucide-react                          | see file         | Chart, toasts, icons                                      |
 | Vitest, Testing Library, jsdom, ESLint, Prettier, jscpd | see file         | Tests, lint, format, duplicate detection                  |
 | Playwright, axe-core                                    | see file         | Browser journeys and accessibility checks                 |
