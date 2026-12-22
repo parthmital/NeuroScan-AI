@@ -1,6 +1,7 @@
 # Design
 
 Purpose: how the UI looks and behaves. Read when: changing any user-facing UI.
+Last verified: 2026-12-22.
 
 The design system and UI decisions of the NeuroScan AI frontend (`Frontend/src/`). Every value here is taken from the code; when the code changes, update this file in the same commit. Setup is in the [README](README.md), module boundaries in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -107,21 +108,21 @@ Primitives live in [`components/ui/`](Frontend/src/components/ui/) (shadcn gener
 | `Table`                    | Native table, restyled         | Scan library and reports                                                                                                   |
 | `Toaster`                  | sonner                         | All success and error notifications                                                                                        |
 
-Feature components worth knowing: `DropZone` (custom drop area that opens the hidden file input from code), `ProcessingPipeline` (step list for detection, classification, segmentation), `ResultStatus` (status dot plus label), `ScanDialogs` (edit and delete), `PageHeader`, `BrandMark`, and the settings forms.
+Feature components worth knowing: `DropZone` (custom drop area that opens the hidden file input from code), `ProcessingPipeline` (step list for detection, classification, segmentation), `ResultStatus` (status dot plus label), `ScanDialogs` (edit and delete), `PageHeader`, `LoadError` (what failed plus "Try Again"), `ScanLink` (the keyboard-reachable link in scan rows), `BrandMark`, and the settings forms.
 
 States:
 
-| State         | Treatment                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Hover         | Accent surface or stronger border; text moves from muted to foreground                                                   |
-| Focus-visible | 2px Cobalt ring with offset; outline removed                                                                             |
-| Active        | Darker fill (`primary/80`, `accent/70`)                                                                                  |
-| Selected      | Card surface with hairline shadow in `Segmented`; `aria-pressed` or `aria-checked`                                       |
-| Disabled      | 45% opacity, no pointer events, `not-allowed` cursor                                                                     |
-| Loading       | `animate-pulse` skeletons sized like the final content; spinner on app load; pending button labels such as "Deleting..." |
-| Error         | Inline `role="alert"` text in Brick under the field or form; toasts for actions                                          |
-| Success       | Toast with a sentence saying what changed                                                                                |
-| Empty         | Message plus next step, for example "No scans found" with "Try adjusting your search or filters."                        |
+| State         | Treatment                                                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hover         | Accent surface or stronger border; text moves from muted to foreground                                                                          |
+| Focus-visible | 2px Cobalt ring with offset; outline removed                                                                                                    |
+| Active        | Darker fill (`primary/80`, `accent/70`)                                                                                                         |
+| Selected      | Card surface with hairline shadow in `Segmented`; `aria-pressed` or `aria-checked`                                                              |
+| Disabled      | 45% opacity, no pointer events, `not-allowed` cursor; a disabled slider dims to 50% while its label stays readable                              |
+| Loading       | `animate-pulse` skeletons sized like the final content; spinner on app load; pending button labels such as "Deleting…"                          |
+| Error         | Inline `role="alert"` text in Brick under the field or form; toasts for actions; `LoadError` with "Try Again" when a page or volume cannot load |
+| Success       | Toast with a sentence saying what changed                                                                                                       |
+| Empty         | Message plus next step, for example "No scans found" with "Try adjusting your search or filters."                                               |
 
 Status tones ([`ResultStatus.tsx`](Frontend/src/components/scan/ResultStatus.tsx)): flagged = Ochre dot, clear = Moss, processing = pulsing Cobalt, failed = Brick, no result = muted. The same dots label the dashboard stats.
 
@@ -132,8 +133,9 @@ Status tones ([`ResultStatus.tsx`](Frontend/src/components/scan/ResultStatus.tsx
 - **Fixed dark viewport.** Panes are `#0a0a0a` with white text in both themes, because MRI is read on black.
 - **Plane colours** tie each pane to its crosshair lines and its outline in 3D: axial `#0891b2` (cyan), coronal `#16a34a` (green), sagittal `#d946ef` (magenta). Measurements are `#fde047` (yellow).
 - **Overlay colours** default to WT `#eab308` (amber), TC `#ef4444` (red), ET `#3b82f6` (blue). Users choose from 8 swatches in Settings; stored values are accepted only if they match `#rrggbb`.
+- **Orientation:** radiological. Slices are turned from the file header so that the patient's right is on the left, and edge letters mark the directions. The PDF key images follow the same rule.
 - **Tools:** Crosshair, Pan, Zoom (drag), Contrast (drag), Ruler. Zoom is clamped to 0.5x to 16x.
-- **Controls panel:** Contrast presets (Auto, Full range, Tight), Slab mode (Thin, MIP, Mean, MinIP, up to 40 slices), 3D presets (Tissue, Tumour when a mask exists, MIP) and a cut plane (Off, Axial, Coronal, Sagittal).
+- **Controls panel:** Contrast presets (Auto, Full Range, Tight), Slab mode (Thin, MIP, Mean, MinIP, up to 40 slices), 3D presets (Tissue, Tumour when a mask exists, MIP) and a cut plane (Off, Axial, Coronal, Sagittal).
 - **Keyboard**, on a focused slice pane: arrows step one slice, Page Up and Page Down step 10, Home and End jump to the ends, `+` or `=` and `-` zoom, `0` resets the view. On the 3D pane: arrows rotate by 10 degrees, `+` and `-` dolly, `0` resets the camera.
 - A scale bar picks the longest round length (1 to 200 mm) that fits.
 
@@ -166,12 +168,15 @@ UI strings for pages live in [`lib/config.ts`](Frontend/src/lib/config.ts).
 | Whole tumour, Tumour core, Enhancing tumour (WT, TC, ET) | Segmentation regions                                                              |
 | Processing, Failed, Retry                                | Pipeline states and the recovery action                                           |
 
-Rules: British spelling ("tumour", "colour"), action-named buttons ("Delete Scan", "Open PDF", "Export CSV"), and errors that say what to do next.
+Rules: Title Case for labels, headings, buttons and accessible names; full sentences with a full stop for messages and descriptions; typographic apostrophes and a real ellipsis; British spelling ("tumour", "colour"), action-named buttons ("Delete Scan", "Open PDF", "Export CSV"), and errors that say what to do next.
 
 ## Accessibility
 
 - Every icon-only button has an `aria-label`; viewer panes are labelled sections; tool buttons have tooltips.
-- Radix provides focus traps, Escape handling and ARIA roles for dialogs, menus, tabs, switches and sliders. The theme picker is a `radiogroup`.
+- Radix provides focus traps, Escape handling and ARIA roles for dialogs, menus, tabs, switches and sliders. The theme picker and overlay swatches are radio groups: arrow keys, Home and End move the choice, and one option is in the tab order (`ui/radio-keys.ts`).
+- Every page starts with a "Skip to Main Content" link, and each route sets its own tab title. Scan pages use "Scan Details", never the patient's name.
+- `Slider` puts its name and value text on the thumb, which holds the slider role.
+- `Frontend/e2e/accessibility.spec.ts` runs axe (WCAG 2.2 A and AA) on every screen in light and dark at desktop and phone size, and checks that no screen scrolls sideways.
 - Loading text uses `role="status"`, errors `role="alert"`.
 - Theme is applied before first paint by [`public/theme-init.js`](Frontend/public/theme-init.js) (an external script, so the strict CSP needs no inline script), from saved choice or `prefers-color-scheme`.
 - Autofill, placeholder, selection, caret and scrollbar colours are styled so browser defaults never show.
@@ -195,8 +200,6 @@ No `alert`, `confirm`, `prompt`, `<select>`, `<datalist>`, `<details>`, `<dialog
 
 ## Known gaps
 
-Found while writing this document; not fixed in this pass.
-
-- **Body size below 16px.** 13px and 12px text dominate dense views. Readable on desktop, but below the 16px body guideline for long reading on small screens.
-- **Metadata copy.** `Frontend/index.html` title, description and Open Graph text use promotional phrases ("Advanced", "cutting-edge", "Empowering physicians") that the in-app copy avoids. The app is `noindex`, so this only shows in tab titles and link previews.
-- **Visual verification.** No browser screenshots were taken for this document. The images in [`Materials/Screenshots/`](Materials/Screenshots/) show the current desktop UI; phone and tablet rendering was not checked in this pass.
+- **Body size below 16px.** 13px and 12px text dominate dense views. This is readable on desktop, but below the 16px body guideline for long reading on small screens.
+- **Upper-case overlines.** Section labels, table headers and segmented controls use CSS upper case. This is a deliberate typographic choice, so the source strings stay in Title Case.
+- **Browsers.** Screens were checked in Chromium only, at desktop, tablet (820px) and phone (412px) widths on 22 December 2026. Firefox and Safari were not checked.

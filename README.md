@@ -38,7 +38,7 @@ Search, edit and delete processed scans.
 
 ### Reports
 
-PDF and CSV reports for completed scans, with "Export All".
+PDF and CSV reports for completed scans, with "Export All as CSV".
 
 ![Reports](Materials/Screenshots/reports.png)
 
@@ -126,8 +126,8 @@ At start-up the backend validates its configuration (it refuses to start with a 
 
 `POST /api/process-mri` ([`neuroscan/api/scans.py`](Backend/neuroscan/api/scans.py)):
 
-1. Assigns each file to a modality from its filename, case-insensitively, in this order: contains `FLAIR` -> flair; `T1CE` or `T1C` -> t1ce; `T2` -> t2; `T1` -> t1. A file that matches nothing, or a second file for the same modality, rejects the upload with `400`.
-2. Streams each file to `uploads/scan-<32 hex>/<modality>.nii` (or `.nii.gz` when the content is gzip). The client's filename is never used as a path. Each file is capped at `MAX_UPLOAD_FILE_MB`, and its NIfTI header must describe a 3D or 4D volume with sides up to 1024 and at most 32 Mi voxels; anything else is deleted and rejected.
+1. Refuses the upload with `409` when the account already holds `MAX_SCANS_PER_USER` scans, before storing anything. Then assigns each file to a modality from its filename, case-insensitively, in this order: contains `FLAIR` -> flair; `T1CE` or `T1C` -> t1ce; `T2` -> t2; `T1` -> t1. A file that matches nothing, or a second file for the same modality, rejects the upload with `400`.
+2. Streams each file to `uploads/scan-<32 hex>/<modality>.nii` (or `.nii.gz` when the content is gzip). The client's filename is never used as a path. Each file is capped at `MAX_UPLOAD_FILE_MB`, and its NIfTI header must describe a 3D or 4D volume with sides up to 1024 and at most 32 Mi voxels; a file shorter than its header declares, or anything else, is deleted and rejected.
 3. Creates the `Scan` row with status `queued`, returns it with `202`, and hands the job to the single background worker. When `MAX_PENDING_JOBS` are already waiting, the upload is kept as `failed` with a "server is busy" message so it can be retried later, and the request returns `503`.
 
 The worker ([`neuroscan/scans/pipeline.py`](Backend/neuroscan/scans/pipeline.py)) then updates `pipelineStep` and `progress` as it goes:
@@ -153,7 +153,7 @@ Routes are defined in [`Frontend/src/App.tsx`](Frontend/src/App.tsx). Everything
 | `/upload`             | `Upload.tsx`                | Drag-and-drop NIfTI upload                                                                                      |
 | `/scans`              | `ScanLibrary.tsx`           | List, search, edit and delete scans                                                                             |
 | `/scan/:id`           | `ScanDetail.tsx`            | Live processing status, retry, multi-planar viewer (axial, coronal, sagittal, 3D) with overlay, PDF/CSV reports |
-| `/reports`            | `Reports.tsx`               | Completed scans with PDF reports (open in a new tab), CSV downloads, and "Export All" as one CSV                |
+| `/reports`            | `Reports.tsx`               | Completed scans with PDF reports (open in a new tab), CSV downloads, and "Export All as CSV"                    |
 | `/settings`           | `Settings.tsx`              | Profile, theme and overlay colours, password change, two-factor authentication                                  |
 
 ## Technology stack
@@ -162,38 +162,39 @@ Routes are defined in [`Frontend/src/App.tsx`](Frontend/src/App.tsx). Everything
 
 Pinned in [`Backend/requirements.txt`](Backend/requirements.txt) (runtime) and [`Backend/requirements-dev.txt`](Backend/requirements-dev.txt) (tooling).
 
-| Package                                              | Version                    | Role in this project                                                                         |
-| ---------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| FastAPI, Starlette, Uvicorn                          | 0.143.3, 1.8.0, 0.54.0     | HTTP API, middleware, ASGI server                                                            |
-| SQLModel, SQLAlchemy                                 | 0.0.48, 2.0.55             | Tables (`User`, `Scan`) and sessions                                                         |
-| Alembic                                              | 1.20.0                     | Versioned schema migrations, applied at start-up                                             |
-| Pydantic, email-validator                            | 2.14.1, 2.3.0              | Request validation and settings                                                              |
-| PyJWT                                                | 2.15.1                     | HS256 session tokens (replaces `python-jose`, which pulled in a vulnerable `ecdsa`)          |
-| bcrypt                                               | 5.0.0                      | Password hashing (cost 12)                                                                   |
-| PyOTP, qrcode, cryptography                          | 2.10.0, 8.2, 50.0.2        | TOTP two-factor auth, enrolment QR code, Fernet encryption of TOTP secrets                   |
-| reportlab                                            | 5.0.1                      | PDF reports                                                                                  |
-| PyTorch, torchvision                                 | 2.14.1, 0.29.1             | The three models                                                                             |
-| MONAI                                                | 1.6.1                      | SegResNet definition and sliding-window inference, the version the weights were trained with |
-| nibabel, NumPy, OpenCV, Pillow                       | see file                   | NIfTI I/O, arrays, cropping and image encoding                                               |
-| pytest, ruff, mypy, import-linter, bandit, pip-audit | see `requirements-dev.txt` | Tests, lint and format, strict types, architecture contracts, security checks                |
-| httpx2                                               | 2.16.0                     | HTTP client behind Starlette's `TestClient` in the tests                                     |
+| Package                                              | Version                    | Role in this project                                                                                      |
+| ---------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| FastAPI, Starlette, Uvicorn                          | 0.167.0, 1.10.0, 0.56.0    | HTTP API, middleware, ASGI server                                                                         |
+| SQLModel, SQLAlchemy                                 | 0.0.50, 2.0.59             | Tables (`User`, `Scan`) and sessions                                                                      |
+| Alembic                                              | 1.20.1                     | Versioned schema migrations, applied at start-up                                                          |
+| Pydantic, email-validator                            | 2.14.4, 2.4.0              | Request validation and settings                                                                           |
+| PyJWT                                                | 2.15.1                     | HS256 session tokens (replaces `python-jose`, which pulled in a vulnerable `ecdsa`)                       |
+| bcrypt                                               | 5.1.0                      | Password hashing (cost 12)                                                                                |
+| PyOTP, qrcode, cryptography                          | 2.12.5, 8.2, 51.0.1        | TOTP two-factor auth, enrolment QR code, Fernet encryption of TOTP secrets                                |
+| reportlab                                            | 5.1.3                      | PDF reports                                                                                               |
+| PyTorch, torchvision                                 | 2.15.0, 0.29.2             | The three models                                                                                          |
+| MONAI                                                | 1.6.2                      | SegResNet definition and sliding-window inference. The weights were trained with 1.6.1 and load unchanged |
+| nibabel, NumPy, OpenCV, Pillow                       | see file                   | NIfTI I/O, arrays, cropping and image encoding                                                            |
+| pytest, ruff, mypy, import-linter, bandit, pip-audit | see `requirements-dev.txt` | Tests, lint and format, strict types, architecture contracts, security checks                             |
+| httpx2                                               | 2.18.1                     | HTTP client behind Starlette's `TestClient` in the tests                                                  |
 
 ### Frontend
 
 Ranges from [`Frontend/package.json`](Frontend/package.json); exact versions are in `package-lock.json`.
 
-| Package                                                 | Version range   | Role                                                      |
-| ------------------------------------------------------- | --------------- | --------------------------------------------------------- |
-| React, React DOM                                        | ^19.3.1         | UI                                                        |
-| TypeScript (strict mode)                                | ~6.0.3          | Type checking                                             |
-| Vite with `@vitejs/plugin-react-swc`                    | ^8.3.4          | Dev server with `/api` proxy, production build            |
-| vite-plugin-glsl                                        | ^1.6.2          | Loads the `.glsl` shaders that vtk.js imports             |
-| React Router DOM                                        | ^7.18.4         | Client-side routing                                       |
-| TanStack React Query                                    | ^5.104.3        | Scan queries, polling while processing, mutations         |
-| Tailwind CSS 4, Radix UI primitives                     | see file        | Styling and accessible components in `src/components/ui/` |
-| @kitware/vtk.js, nifti-reader-js                        | ^37.4.2, ^0.8.0 | Volume parsing and 3D rendering in the viewer             |
-| Recharts, sonner, lucide-react                          | see file        | Chart, toasts, icons                                      |
-| Vitest, Testing Library, jsdom, ESLint, Prettier, jscpd | see file        | Tests, lint, format, duplicate detection                  |
+| Package                                                 | Version range    | Role                                                      |
+| ------------------------------------------------------- | ---------------- | --------------------------------------------------------- |
+| React, React DOM                                        | ^19.3.1          | UI                                                        |
+| TypeScript (strict mode)                                | ~6.0.3           | Type checking                                             |
+| Vite with `@vitejs/plugin-react-swc`                    | ^8.4.2           | Dev server with `/api` proxy, production build            |
+| vite-plugin-glsl                                        | ^1.6.4           | Loads the `.glsl` shaders that vtk.js imports             |
+| React Router DOM                                        | ^7.18.7          | Client-side routing                                       |
+| TanStack React Query                                    | ^5.108.7         | Scan queries, polling while processing, mutations         |
+| Tailwind CSS 4, Radix UI primitives                     | see file         | Styling and accessible components in `src/components/ui/` |
+| @kitware/vtk.js, nifti-reader-js                        | ^38.2.19, ^0.8.1 | Volume parsing and 3D rendering in the viewer             |
+| Recharts, sonner, lucide-react                          | see file         | Chart, toasts, icons                                      |
+| Vitest, Testing Library, jsdom, ESLint, Prettier, jscpd | see file         | Tests, lint, format, duplicate detection                  |
+| Playwright, axe-core                                    | see file         | Browser journeys and accessibility checks                 |
 
 ### Research notebooks
 
@@ -204,7 +205,7 @@ The notebooks ran on Kaggle with 2x Tesla T4 GPUs, Python 3.13.15, PyTorch 2.11.
 ```text
 NeuroScan-AI/
 |-- README.md
-|-- AGENTS.md, ARCHITECTURE.md, DESIGN.md, SECURITY.md, RESEARCH.md
+|-- AGENTS.md, ARCHITECTURE.md, DATABASE.md, DESIGN.md, SECURITY.md, RESEARCH.md
 |-- .env.example
 |-- .github/
 |-- .pre-commit-config.yaml
@@ -241,7 +242,8 @@ NeuroScan-AI/
 |   |-- Report.docx, Report.pdf
 |   `-- Report Template.docx, Report Template.md
 `-- Frontend/
-    |-- vite.config.ts
+    |-- vite.config.ts, playwright.config.ts
+    |-- e2e/
     `-- src/
         |-- App.tsx
         |-- pages/
@@ -270,6 +272,7 @@ The backend reads settings from the environment and from a `.env` file found by 
 | `ACCESS_TOKEN_EXPIRE_MINUTES`                                          | No       | `30`                               | Session lifetime                                                                                            |
 | `ALLOW_REGISTRATION`                                                   | No       | `true`                             | Set `false` once staff accounts exist                                                                       |
 | `MAX_UPLOAD_FILE_MB`, `MAX_PENDING_JOBS`, `AUTH_RATE_LIMIT_PER_MINUTE` | No       | `300`, `8`, `10`                   | Upload, queue and brute-force limits                                                                        |
+| `MAX_SCANS_PER_USER`                                                   | No       | `200`                              | Scans one account may hold; uploads return `409` at the limit until a scan is deleted                       |
 
 The frontend calls `/api` on its own origin. `VITE_API_URL` (in `Frontend/.env`) overrides that base URL at build time, and `VITE_DEV_API_TARGET` changes where the dev server proxies `/api` (default `http://127.0.0.1:8000`).
 
@@ -279,9 +282,10 @@ The frontend calls `/api` on its own origin. `VITE_API_URL` (in `Frontend/.env`)
 
 See [Quick start](#quick-start). [`scripts/dev.mjs`](scripts/dev.mjs) uses only Node.js built-ins and:
 
+- Stops with a clear message when port 8000 or 8080 is already in use.
 - Creates `.venv` with Python 3.11 (or a newer Python 3 if 3.11 is missing) when it does not exist.
 - Installs `Backend/requirements-dev.txt` (the runtime `requirements.txt` plus test, lint and `black[jupyter]` tooling) into `.venv` and runs `npm ci` in `Frontend/` and at the root (pinned Prettier) only when those files or the matching `package-lock.json` changed since the last install, tracked by SHA-256 stamps in `.venv/`, `Frontend/node_modules/` and `node_modules/`.
-- Creates a development `.env` with random secrets if there is none, and downloads missing model weights from the `weights-v1` release, verifying their SHA-256 (it warns and continues if a download fails).
+- Creates a development `.env` with random secrets if there is none, and downloads missing model weights from the `weights-v1` release, verifying their SHA-256 (it warns and continues if a download fails, and warns when existing weights differ from the released ones).
 - Keeps the pip and npm download caches in `.cache/` (Git-ignored) unless `PIP_CACHE_DIR` or `npm_config_cache` is already set.
 - Starts `uvicorn main:app --reload --host 127.0.0.1 --port 8000 --log-config log-config.dev.json` in `Backend/` (the log config gives the reloader the same readable format as the app) and `npm run dev` in `Frontend/`.
 - On Windows, runs each service in its own PowerShell window that stays open after a crash so its log remains readable. `Ctrl+C`, `Ctrl+Break` or closing the launching terminal closes both windows and their process trees; closing both windows ends the launcher.
@@ -351,7 +355,7 @@ Routes live in [`Backend/neuroscan/api/`](Backend/neuroscan/api/) under `/api`. 
 | POST   | `/api/auth/2fa/disable`                         | `password` and `code`                                                                           |
 | GET    | `/api/scans?limit=&offset=`                     | Your scans, newest first; `limit` 1-500 (default 100), total in `X-Total-Count`                 |
 | GET    | `/api/scans/export.csv`                         | All completed scans as CSV                                                                      |
-| POST   | `/api/process-mri`                              | Upload and queue (`202`)                                                                        |
+| POST   | `/api/process-mri`                              | Upload and queue (`202`); `409` at `MAX_SCANS_PER_USER`                                         |
 | GET    | `/api/scans/{scan_id}`                          | One scan (poll this for progress)                                                               |
 | PUT    | `/api/scans/{scan_id}`                          | Change `patientName` or `patientId`                                                             |
 | DELETE | `/api/scans/{scan_id}`                          | Delete the scan and its files                                                                   |
@@ -365,9 +369,9 @@ Routes live in [`Backend/neuroscan/api/`](Backend/neuroscan/api/) under `/api`. 
 
 ### Rules worth knowing
 
-- **PDF report:** a paginated MRI brain report with a letterhead (the requesting user's department and institution), patient and study details, an impression, the sequences received with matrix size and voxel spacing, detection probability, per-class probabilities, WT/TC/ET volumes with their axial extent, key images with the segmentation overlay, methodology, limitations and a radiologist sign-off block. It is served inline, so the app opens it in a new browser tab, and it is marked preliminary until a radiologist signs it. Per-class and detection probabilities are stored for scans processed after this report version; older scans show only the predicted class and its confidence.
+- **PDF report:** a paginated MRI brain report with a letterhead (the requesting user's department and institution), patient and study details, an impression, the sequences received with matrix size and voxel spacing, detection probability, per-class probabilities, WT/TC/ET volumes with their axial extent, key images with the segmentation overlay (radiological orientation from the file header: anterior at the top, the patient's right on the left), methodology, limitations and a radiologist sign-off block. It is served inline, so the app opens it in a new browser tab, and it is marked preliminary until a radiologist signs it. Per-class and detection probabilities are stored for scans processed after this report version; older scans show only the predicted class and its confidence.
 - **Passwords:** 12 to 72 bytes (bcrypt's limit). Usernames: 3 to 32 of `A-Z a-z 0-9 _ . -`, unique regardless of case; emails are stored lower case and unique.
-- **Login protection:** 5 wrong passwords or codes lock the account for 15 minutes; the lock message is shown only to someone who then enters the right password. Login, registration, password and 2FA routes also allow `AUTH_RATE_LIMIT_PER_MINUTE` requests per client per minute (`429` beyond that).
+- **Login protection:** 5 wrong passwords or codes lock the account for 15 minutes; the lock message is shown only to someone who then enters the right password. Wrong passwords and codes on the password and 2FA routes count towards the same lock, and those routes return `429` with `Retry-After` while it lasts. Login, registration, password and 2FA routes also allow `AUTH_RATE_LIMIT_PER_MINUTE` requests per client per minute (`429` beyond that).
 - **2FA codes** are standard 30-second TOTP codes with one step of clock drift allowed; a code cannot be used twice.
 - **Request size:** 1 MB for JSON routes; `MAX_UPLOAD_FILE_MB` x 4 plus 1 MB for uploads (`413` beyond).
 - **CSV exports** prefix cells that start with `=`, `+`, `-`, `@`, tab or carriage return with `'`, so spreadsheets never execute them.
@@ -399,7 +403,7 @@ curl.exe -b cookies.txt -H "X-Requested-With: NeuroScan" `
 
 ## Data storage
 
-- **Database:** SQLite at `Backend/neuroscan.db` by default, in WAL mode so the background worker and API requests do not block each other. The schema is managed by Alembic migrations in `Backend/neuroscan/migrations/versions/`, applied automatically at start-up. A database created before migrations existed is recognised, stamped at the baseline, and upgraded in place; the upgrade only adds columns and an index. To author a new migration, run `..\.venv\Scripts\alembic revision --autogenerate -m "describe change"` from `Backend/`.
+- **Database:** SQLite at `Backend/neuroscan.db` by default. Alembic migrations run automatically at start-up. Tables, invariants, migration commands and data lifecycle are in [`DATABASE.md`](DATABASE.md).
 - **Files:** `<UPLOAD_DIR>/<scan_id>/` holds one file per modality (`flair.nii`, `t1ce.nii.gz`, ...) and `segmentation.nii` when segmentation ran. Scans uploaded by earlier versions keep their original file names and still work.
 
 ## Research notebooks and results
@@ -443,15 +447,16 @@ npm run papers -- Standardised  # folders whose name contains "Standardised" (ca
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs all of these on every push and pull request, plus a gitleaks scan of the full Git history.
 
-| Check                     | Command                                                                                   | Result when this README was written                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Backend tests             | `pytest` (in `Backend/`)                                                                  | 64 passed; a fake inference engine and a stand-in segmentation network, so no weights are needed |
-| Backend lint and format   | `ruff check neuroscan tests main.py`, `ruff format --check ...`                           | Clean                                                                                            |
-| Backend types             | `mypy` (strict)                                                                           | Clean                                                                                            |
-| Architecture contracts    | `lint-imports`                                                                            | 3 contracts kept                                                                                 |
-| Backend security          | `bandit -q -r neuroscan main.py`, `pip-audit -r requirements.txt -r requirements-dev.txt` | No findings                                                                                      |
-| Everything frontend       | `npm run check` (in `Frontend/`)                                                          | Strict typecheck, lint, Prettier, jscpd (0 clones), 39 tests, and build all pass                 |
-| Frontend dependency audit | `npm audit`                                                                               | 0 vulnerabilities                                                                                |
+| Check                     | Command                                                                                                                 | Result when this README was written                                                                                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend tests             | `pytest` (in `Backend/`)                                                                                                | 75 passed; a fake inference engine and a stand-in segmentation network, so no weights are needed                                                                                                                                               |
+| Backend lint and format   | `ruff check neuroscan tests main.py`, `ruff format --check ...`                                                         | Clean                                                                                                                                                                                                                                          |
+| Backend types             | `mypy` (strict)                                                                                                         | Clean                                                                                                                                                                                                                                          |
+| Architecture contracts    | `lint-imports`                                                                                                          | 3 contracts kept                                                                                                                                                                                                                               |
+| Backend security          | `bandit -q -r neuroscan main.py`, `pip-audit -r requirements.txt -r requirements-dev.txt --ignore-vuln CVE-2026-137940` | No findings; the one exception is explained in `SECURITY.md` (R10)                                                                                                                                                                             |
+| Everything frontend       | `npm run check` (in `Frontend/`)                                                                                        | Strict typecheck, lint, Prettier, jscpd (0 clones), 39 tests, and build all pass                                                                                                                                                               |
+| Browser journeys          | `npx playwright install chromium` once, then `npm run test:e2e` (in `Frontend/`)                                        | 18 passed (9 tests at desktop and phone size): upload to report, keyboard use, error recovery, sign-out, and axe WCAG A and AA in both themes. Uses the production build and the real API with a fake inference engine, on ports 8010 and 8090 |
+| Frontend dependency audit | `npm audit`                                                                                                             | 0 vulnerabilities                                                                                                                                                                                                                              |
 
 From the repository root, `black .` and `npm run format` produce the same output CI checks. Prettier is pinned to the same exact version in the root `package.json` and `Frontend/package.json`, so after `npm install` at the root (`npm run dev` does this automatically), `npm run format` and `npx prettier . --write` both use that version and match CI. The CI `format` job fails if the two pins differ and checks the whole repository with `npm run format:check`; `.prettierignore` keeps lockfiles untouched. `npm install` in `Frontend/` also sets `core.hooksPath` to `.githooks`, whose pre-commit hook rejects staged frontend files that fail the CI Prettier check. In addition, black uses ruff's 100-character line length from the root `pyproject.toml`, and `.gitattributes` checks files out with LF so Prettier does not rewrite line endings on Windows.
 
@@ -466,6 +471,9 @@ From the repository root, `black .` and `npm run format` produce the same output
 | Upload returns `400 ... not a readable NIfTI image`                                      | The file is not NIfTI (for example DICOM)                                                       | Convert to NIfTI (`.nii` or `.nii.gz`) first                                                    |
 | Upload returns `413`                                                                     | A file is larger than `MAX_UPLOAD_FILE_MB`                                                      | Raise the limit in `.env` if the file is legitimate                                             |
 | Scan stays `failed`                                                                      | The pipeline raised an error                                                                    | Find the scan ID in the backend log, fix the cause, then press Retry                            |
+| Upload returns `409 ... Delete scans you no longer need`                                 | The account holds `MAX_SCANS_PER_USER` scans                                                    | Delete scans that are no longer needed, or raise the limit in `.env`                            |
+| Upload returns `400 ... File is incomplete`                                              | An uncompressed file is shorter than its header declares                                        | Export or copy the file again                                                                   |
+| `npm run dev` says `Port 8000 ... is already in use`                                     | Another program, or an earlier launch, holds the port                                           | Stop it, then run again                                                                         |
 | Volumes are `0.0` and there is no overlay                                                | Fewer than four modalities, or segmentation failed                                              | Upload all four modalities; check the log for `Segmentation failed`                             |
 | Every request returns `401` after login                                                  | Browser blocked the `Secure` cookie on plain HTTP other than `localhost`                        | Use HTTPS, or `localhost` in development                                                        |
 | `403 Missing or invalid X-Requested-With header`                                         | A script called the API without the CSRF header                                                 | Send `X-Requested-With: NeuroScan` on `POST`, `PUT` and `DELETE`                                |
@@ -478,7 +486,7 @@ From the repository root, `black .` and `npm run format` produce the same output
 
 - **Detection and classification use a single 2D slice** (the middle slice of one modality), not the whole volume. The models were trained on 2D JPEG slices of unknown MRI sequence, so their notebook scores do not transfer directly to this input.
 - **The 2D calibration is not applied, and segmentation runs without TTA.** The backend does not read the exported temperature and detection threshold in the 2D `metadata.json` files; it hard-codes the segmentation ET size filter (800 voxels) from the segmentation run.
-- **Segmentation expects BraTS-style input**: four co-registered, skull-stripped sequences on one grid, ideally 1 mm isotropic. It is slow on a CPU (83.5 s for one BraTS case on an Intel Core i7-9750H).
+- **Segmentation expects BraTS-style input**: four co-registered, skull-stripped sequences on one grid, ideally 1 mm isotropic. It is slow on a CPU (see [Project metrics](#project-metrics)).
 - **DICOM is not supported**; convert to NIfTI first.
 - **One backend process.** The job queue and rate limiter are in memory and SQLite has one writer. See `ARCHITECTURE.md` for what to change before running several instances.
 - **No email service**, so there is no self-service password reset; operators use the recovery CLI.
@@ -491,18 +499,19 @@ Keep `.env` out of Git (it is already ignored) and rotate `JWT_SECRET` and `DATA
 
 ## Project metrics
 
-| Metric                    | Value                                                                                                                                                                                        | Source                                                  |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| API routes                | 23                                                                                                                                                                                           | `Backend/neuroscan/api/`                                |
-| Database tables           | 2 (`user`, `scan`), 2 migrations                                                                                                                                                             | `Backend/neuroscan/models.py`, `migrations/versions/`   |
-| Frontend routes           | 9 including the 404 page                                                                                                                                                                     | `Frontend/src/App.tsx`                                  |
-| Backend tests             | 64                                                                                                                                                                                           | `Backend/tests/`                                        |
-| Frontend tests            | 39                                                                                                                                                                                           | `Frontend/src/test/`                                    |
-| Research notebooks        | 3 (detection, classification, segmentation), each with executed outputs                                                                                                                      | `Materials/Notebooks/*.ipynb`                           |
-| Deployed model parameters | Detection and classification: EfficientNet-B0 (4,008,829 and 4,011,391); segmentation: SegResNet 19,917,353                                                                                  | `metrics/run_metrics.csv`, `metrics/model_profiles.csv` |
-| Session lifetime          | 30 minutes by default                                                                                                                                                                        | `ACCESS_TOKEN_EXPIRE_MINUTES`                           |
-| Ports                     | 8000 (API, localhost only), 8080 (Vite dev)                                                                                                                                                  | `scripts/dev.mjs`, `vite.config.ts`                     |
-| Processing time per scan  | Segmentation step: 83.5 s for `Materials/Input/BraTS20_Training_001` on an Intel Core i7-9750H (CPU only), measured once; end to end with SegResNet: Not measured in the current repository. | Local run of `BrainProcessor.segment`                   |
+| Metric                    | Value                                                                                                                                                  | Source                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| API routes                | 23                                                                                                                                                     | `Backend/neuroscan/api/`                                                     |
+| Database tables           | 2 (`user`, `scan`), 2 migrations                                                                                                                       | `Backend/neuroscan/models.py`, `migrations/versions/`                        |
+| Frontend routes           | 9 including the 404 page                                                                                                                               | `Frontend/src/App.tsx`                                                       |
+| Backend tests             | 75                                                                                                                                                     | `Backend/tests/`                                                             |
+| Frontend tests            | 39                                                                                                                                                     | `Frontend/src/test/`                                                         |
+| Browser tests             | 9, each at desktop and phone size                                                                                                                      | `Frontend/e2e/`                                                              |
+| Research notebooks        | 3 (detection, classification, segmentation), each with executed outputs                                                                                | `Materials/Notebooks/*.ipynb`                                                |
+| Deployed model parameters | Detection and classification: EfficientNet-B0 (4,008,829 and 4,011,391); segmentation: SegResNet 19,917,353                                            | `metrics/run_metrics.csv`, `metrics/model_profiles.csv`                      |
+| Session lifetime          | 30 minutes by default                                                                                                                                  | `ACCESS_TOKEN_EXPIRE_MINUTES`                                                |
+| Ports                     | 8000 (API, localhost only), 8080 (Vite dev)                                                                                                            | `scripts/dev.mjs`, `vite.config.ts`                                          |
+| Processing time per scan  | About 1 minute 53 seconds from upload to result for one four-sequence BraTS case (111.3 s and 114.9 s in two runs) on an Intel Core i7-9750H, CPU only | Two local runs of the full app on `BraTS20_Validation_001`, 22 December 2026 |
 
 ## Contributing
 
@@ -511,6 +520,7 @@ Keep `.env` out of Git (it is already ignored) and rotate `JWT_SECRET` and `DATA
 - Keep API response shapes in `Backend/neuroscan/schemas.py` and `Frontend/src/lib/types.ts` in sync.
 - Schema changes need a new Alembic migration; never edit an applied one.
 - Do not commit `.pth`, `.db`, `.nii` or `.nii.gz` files; `.gitignore` already excludes them. Install the pre-commit hook with `pre-commit install`.
+- Run `npm run test:e2e` in `Frontend/` after changing a page, the viewer or an API route the browser uses.
 - Changing `segresnet()` or the EfficientNet head in `neuroscan/inference/networks.py`, or the `monai` pin in `Backend/requirements.txt`, can break loading of the existing weight files; `tests/test_inference.py` checks the SegResNet layout against the checkpoint's parameter count.
 - Before opening a pull request, run the checks in [Testing and code quality](#testing-and-code-quality).
 
@@ -522,6 +532,7 @@ No licence file is present in the repository.
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [`AGENTS.md`](AGENTS.md)                                         | What must an agent know in every task here?                            |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md)                             | How is the code organised, and why?                                    |
+| [`DATABASE.md`](DATABASE.md)                                     | What data is stored, and what rules hold?                              |
 | [`DESIGN.md`](DESIGN.md)                                         | How does the UI look and behave?                                       |
 | [`SECURITY.md`](SECURITY.md)                                     | How is it protected, and what is at risk?                              |
 | [`RESEARCH.md`](RESEARCH.md)                                     | What was evaluated before choosing models, data, references and tools? |
