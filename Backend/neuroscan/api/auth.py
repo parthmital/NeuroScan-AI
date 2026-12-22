@@ -2,6 +2,7 @@
 
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
@@ -95,6 +96,32 @@ def _record_failure(session: Session, user: User) -> None:
     session.commit()
 
 
+def _is_locked(user: User) -> bool:
+    return user.lockedUntil is not None and _as_utc(user.lockedUntil) > _now()
+
+
+def _clear_failures(user: User) -> None:
+    user.failedLoginCount = 0
+    user.lockedUntil = None
+
+
+def _require_unlocked(user: User) -> None:
+    """Stops a stolen session from guessing the password or code behind account changes."""
+    if _is_locked(user):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many failed attempts. Try again in 15 minutes.",
+            headers={"Retry-After": str(int(LOCKOUT.total_seconds()))},
+        )
+
+
+def _reject_confirmation(session: Session, user: User, event: str, detail: str) -> NoReturn:
+    """Counts a wrong password or code from a signed-in user towards the account lockout."""
+    _record_failure(session, user)
+    _audit(event, user)
+    raise HTTPException(status.HTTP_400_BAD_REQUEST, detail)
+
+
 def _check_totp(session: Session, user: User, code: str, settings: Settings) -> bool:
     secret = totp.decrypt_secret(user.totpSecret or "", settings.data_encryption_key)
     if secret is None:
@@ -159,8 +186,7 @@ def login(
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, INVALID_CREDENTIALS)
 
-    locked = user.lockedUntil is not None and _as_utc(user.lockedUntil) > _now()
-    if locked:
+    if _is_locked(user):
         # Only someone who knows the password learns that the account is locked.
         detail = (
             "Account temporarily locked. Try again later." if password_ok else INVALID_CREDENTIALS
@@ -182,8 +208,7 @@ def login(
             _audit("login_otp_failed", user)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid two-factor code")
 
-    user.failedLoginCount = 0
-    user.lockedUntil = None
+    _clear_failures(user)
     session.add(user)
     session.commit()
     _audit("login_succeeded", user)
@@ -249,9 +274,12 @@ def change_password(
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
+    _require_unlocked(user)
     if not verify_password(data.currentPassword, user.hashed_password):
-        _audit("password_change_failed", user)
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+        _reject_confirmation(
+            session, user, "password_change_failed", "Current password is incorrect"
+        )
+    _clear_failures(user)
     user.hashed_password = hash_password(data.newPassword)
     _revoke_sessions(user)
     session.add(user)
@@ -274,8 +302,10 @@ def setup_two_factor(
 ) -> TwoFactorSetup:
     if user.totpEnabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor authentication is already on")
+    _require_unlocked(user)
     if not verify_password(data.password, user.hashed_password):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is incorrect")
+        _reject_confirmation(session, user, "two_factor_setup_failed", "Password is incorrect")
+    _clear_failures(user)
     secret = totp.new_secret()
     user.totpSecret = totp.encrypt_secret(secret, settings.data_encryption_key)
     user.totpLastStep = None
@@ -301,8 +331,10 @@ def enable_two_factor(
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor authentication is already on")
     if user.totpSecret is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Start two-factor setup first")
+    _require_unlocked(user)
     if not _check_totp(session, user, data.code, settings):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid two-factor code")
+        _reject_confirmation(session, user, "two_factor_enable_failed", "Invalid two-factor code")
+    _clear_failures(user)
     user.totpEnabled = True
     _revoke_sessions(user)
     session.add(user)
@@ -326,10 +358,14 @@ def disable_two_factor(
 ) -> AuthResponse:
     if not user.totpEnabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor authentication is already off")
+    _require_unlocked(user)
     if not verify_password(data.password, user.hashed_password) or not _check_totp(
         session, user, data.code, settings
     ):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password or two-factor code is incorrect")
+        _reject_confirmation(
+            session, user, "two_factor_disable_failed", "Password or two-factor code is incorrect"
+        )
+    _clear_failures(user)
     user.totpEnabled = False
     user.totpSecret = None
     user.totpLastStep = None

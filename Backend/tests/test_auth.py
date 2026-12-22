@@ -129,6 +129,33 @@ def test_account_locks_after_repeated_failures(user_client: TestClient) -> None:
     assert "locked" not in login(user_client, password="wrong-password-123").json()["detail"]
 
 
+@pytest.mark.parametrize(
+    ("path", "wrong", "right"),
+    [
+        (
+            "/api/auth/password",
+            {"currentPassword": "wrong-password-1", "newPassword": "a-brand-new-passphrase"},
+            {"currentPassword": PASSWORD, "newPassword": "a-brand-new-passphrase"},
+        ),
+        ("/api/auth/2fa/setup", {"password": "wrong-password-1"}, {"password": PASSWORD}),
+    ],
+)
+def test_stolen_session_cannot_guess_the_password(
+    user_client: TestClient, path: str, wrong: dict[str, str], right: dict[str, str]
+) -> None:
+    for _ in range(5):
+        assert user_client.post(path, json=wrong).status_code == 400
+    blocked = user_client.post(path, json=right)
+    assert blocked.status_code == 429 and int(blocked.headers["Retry-After"]) > 0
+
+
+def test_correct_password_clears_earlier_failures(user_client: TestClient) -> None:
+    for _ in range(4):
+        user_client.post("/api/auth/2fa/setup", json={"password": "wrong-password-1"})
+    assert user_client.post("/api/auth/2fa/setup", json={"password": PASSWORD}).status_code == 200
+    assert db_user(user_client).failedLoginCount == 0
+
+
 def test_auth_endpoints_are_rate_limited(
     make_client: Callable[..., TestClient],
 ) -> None:

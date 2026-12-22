@@ -77,6 +77,20 @@ def test_unknown_and_duplicate_modalities_rejected(user_client: TestClient) -> N
     assert upload(user_client, files=twice).status_code == 400
 
 
+def test_scan_quota_blocks_uploads_until_a_scan_is_deleted(
+    make_client: Callable[..., TestClient], tmp_path: Path
+) -> None:
+    client = make_client(max_scans_per_user=1)
+    register(client)
+    first = upload(client).json()["id"]
+    wait_for(client, first)
+    rejected = upload(client)
+    assert rejected.status_code == 409 and "limit of 1" in rejected.json()["detail"]
+    assert [path.name for path in (tmp_path / "uploads").iterdir()] == [first]
+    client.delete(f"/api/scans/{first}")
+    assert upload(client).status_code == 202
+
+
 def test_oversized_file_rejected(make_client: Callable[..., TestClient], tmp_path: Path) -> None:
     client = make_client(max_upload_file_mb=1)
     register(client)

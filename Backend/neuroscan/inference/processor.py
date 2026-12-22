@@ -1,5 +1,6 @@
 """Loads the trained models and runs detection, classification, and segmentation."""
 
+import hashlib
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -54,6 +55,11 @@ class Volumes:
     et: float
 
 
+def _sha256(path: Path) -> str:
+    with path.open("rb") as weights:
+        return hashlib.file_digest(weights, "sha256").hexdigest()
+
+
 def _load_state_dict(model: nn.Module, path: Path, device: torch.device) -> None:
     # weights_only=True refuses pickled code, so a tampered weights file cannot execute on load.
     state_dict = torch.load(path, map_location=device, weights_only=True)
@@ -89,7 +95,10 @@ class BrainProcessor:
                 model = factory().to(self.device)
                 _load_state_dict(model, path, self.device)
                 setattr(self, attribute, model)
-                logger.info("Model loaded", extra={"fields": {"model": attribute}})
+                # The hash lets an operator confirm which weights produced a result.
+                logger.info(
+                    "Model loaded", extra={"fields": {"model": attribute, "sha256": _sha256(path)}}
+                )
             except (OSError, RuntimeError, KeyError, ValueError):
                 logger.exception("Model failed to load", extra={"fields": {"model": attribute}})
 

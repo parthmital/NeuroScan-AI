@@ -38,6 +38,7 @@ class Settings(BaseModel):
     allow_registration: bool = True
     max_upload_file_mb: int = Field(default=300, ge=1, le=4096)
     max_pending_jobs: int = Field(default=8, ge=1, le=1000)
+    max_scans_per_user: int = Field(default=200, ge=1, le=100_000)
     auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=1000)
     log_level: str = "INFO"
     host: str = "127.0.0.1"

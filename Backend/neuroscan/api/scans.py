@@ -84,6 +84,10 @@ def to_public(scan: Scan, storage: ScanStorage) -> ScanPublic:
     )
 
 
+def _scan_count(user: User, session: Session) -> int:
+    return session.exec(select(func.count()).select_from(Scan).where(Scan.userId == user.id)).one()
+
+
 def _owner_scans(user: User):  # type: ignore[no-untyped-def]
     return select(Scan).where(Scan.userId == user.id)
 
@@ -120,7 +124,7 @@ def list_scans(
     session: Session = Depends(get_session),
     storage: ScanStorage = Depends(get_storage),
 ) -> list[ScanPublic]:
-    total = session.exec(select(func.count()).select_from(Scan).where(Scan.userId == user.id)).one()
+    total = _scan_count(user, session)
     scans = session.exec(
         _owner_scans(user).order_by(col(Scan.createdAt).desc()).offset(offset).limit(limit)
     ).all()
@@ -318,6 +322,14 @@ def process_mri(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "AI models are not loaded")
     if len(files) > len(Modality):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Upload at most one file per modality")
+
+    # Uploads are kept even when processing fails, so storage per account needs its own bound.
+    if _scan_count(user, session) >= settings.max_scans_per_user:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"You have reached the limit of {settings.max_scans_per_user} scans. "
+            "Delete scans you no longer need, then upload again.",
+        )
 
     by_modality: dict[Modality, UploadFile] = {}
     for upload in files:
