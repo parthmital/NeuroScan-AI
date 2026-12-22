@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { styleText } from "node:util";
@@ -33,6 +34,7 @@ const READY_TIMEOUT_MS = 120_000;
 const MIN_PYTHON = [3, 11];
 const MIN_NODE_MAJOR = 22;
 const SHUTDOWN_GRACE_MS = 5000;
+const PORTS = { backend: 8000, frontend: 8080 };
 // Missing model weights are downloaded from the GitHub release and checked against these
 // SHA-256 hashes; a failed download only warns. Default paths match Backend/neuroscan/config.py
 // and are relative to Backend/.
@@ -73,8 +75,31 @@ function fail(message) {
 
 function run(command, args, options = {}) {
 	const result = spawnSync(command, args, { stdio: "inherit", ...options });
+	// Every step is stamped only once it succeeds, so an interrupted setup resumes here.
+	if (result.signal) fail("Setup was interrupted. Run again to resume.");
 	if (result.status !== 0) {
 		fail(`Command failed: ${command} ${args.join(" ")}`);
+	}
+}
+
+// Without this check, a server already on a port would look like a successful start.
+async function checkPortsAreFree() {
+	for (const [service, port] of Object.entries(PORTS)) {
+		for (const host of ["127.0.0.1", "::1"]) {
+			const inUse = await new Promise((resolve) => {
+				const socket = connect({ host, port });
+				socket.setTimeout(1000, () => socket.destroy());
+				socket.once("connect", () => resolve(true));
+				socket.once("error", () => resolve(false));
+				socket.once("close", () => resolve(false));
+				socket.once("connect", () => socket.destroy());
+			});
+			if (inUse) {
+				fail(
+					`Port ${port} (${service}) is already in use. Stop the program using it, then run again.`,
+				);
+			}
+		}
 	}
 }
 
@@ -262,8 +287,16 @@ async function setUpWeights() {
 		const overridden =
 			process.env[name] || new RegExp(`^${name}=\\S`, "m").test(envText);
 		const weightsPath = path.join(BACKEND, defaultPath);
-		if (overridden || existsSync(weightsPath)) continue;
+		if (overridden) continue;
 		const relative = path.relative(ROOT, weightsPath);
+		if (existsSync(weightsPath)) {
+			if (sha256(weightsPath) !== hash) {
+				warn(
+					`${relative} differs from the released weights. Delete it to download them again, or ignore this if you retrained the model.`,
+				);
+			}
+			continue;
+		}
 		log(`Downloading model weights to ${relative}...`);
 		try {
 			if (!release) {
@@ -517,6 +550,7 @@ async function openWhenReady() {
 }
 
 checkNode();
+await checkPortsAreFree();
 setUpPython();
 setUpFrontend();
 setUpRootTools();
