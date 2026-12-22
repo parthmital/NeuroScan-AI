@@ -16,7 +16,8 @@ updates:
       - dependency-name: sqlalchemy
         versions: [">=2.1"]
   - package-ecosystem: npm
-    directory: /Frontend
+    # Both in one group: CI requires the root and frontend Prettier pins to match.
+    directories: [/, /Frontend]
     schedule:
       interval: weekly
     # Wait a week after a release so malicious or broken versions are caught first.
