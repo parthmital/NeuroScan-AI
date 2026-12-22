@@ -28,7 +28,7 @@ export const StatsCards = () => {
 	}
 
 	const stats: Stat[] = [
-		{ label: "Total scans", value: scans.length },
+		{ label: "Total Scans", value: scans.length },
 		{
 			label: "Processing",
 			value: scans.filter(isInProgress).length,

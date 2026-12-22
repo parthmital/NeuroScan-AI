@@ -147,6 +147,12 @@ export const DropZone = () => {
 	const missingModalities = MODALITIES.filter(
 		(m) => selectedModalities.has(m) && !files.some((f) => f.modality === m),
 	);
+	const unassigned = files.filter((f) => !f.modality);
+	const duplicated = MODALITIES.filter(
+		(m) => files.filter((f) => f.modality === m).length > 1,
+	);
+	// The server refuses both cases, so say so before a long upload.
+	const blocked = unassigned.length > 0 || duplicated.length > 0;
 
 	return (
 		<div className="space-y-8">
@@ -170,7 +176,6 @@ export const DropZone = () => {
 				}}
 				role="button"
 				tabIndex={0}
-				aria-label="Choose MRI files to upload"
 			>
 				<input
 					ref={fileInputRef}
@@ -190,16 +195,16 @@ export const DropZone = () => {
 				>
 					<ArrowUpFromLine className="h-5 w-5" />
 				</div>
-				<h3 className="text-[15px] font-semibold text-foreground">
+				<p className="text-[15px] font-semibold text-foreground">
 					Drop MRI volumes here, or{" "}
 					<span className="text-medical underline-offset-4 group-hover:underline">
 						browse files
 					</span>
-				</h3>
+				</p>
 				<p className="mt-1.5 text-[13px] text-muted-foreground">
 					NIfTI volumes (<span className="font-mono">.nii</span>,{" "}
-					<span className="font-mono">.nii.gz</span>). Batch upload of FLAIR,
-					T1, T1CE, and T2 is supported.
+					<span className="font-mono">.nii.gz</span>). Add one file each for
+					FLAIR, T1, T1CE, and T2.
 				</p>
 			</div>
 
@@ -209,11 +214,11 @@ export const DropZone = () => {
 					<p className={cn(sectionLabel, "mb-3")}>Patient</p>
 					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 						<div className="space-y-1.5">
-							<Label htmlFor="patient-name">Patient name</Label>
+							<Label htmlFor="patient-name">Patient Name</Label>
 							<Input
 								id="patient-name"
 								maxLength={120}
-								placeholder="e.g. John Doe"
+								placeholder="Alex Rivera"
 								value={patientName}
 								onChange={(e) => setPatientName(e.target.value)}
 							/>
@@ -228,7 +233,7 @@ export const DropZone = () => {
 							<Input
 								id="patient-id"
 								maxLength={64}
-								placeholder="e.g. PT-10492"
+								placeholder="PT-10492"
 								value={patientId}
 								onChange={(e) => setPatientId(e.target.value)}
 								className="font-mono"
@@ -240,7 +245,7 @@ export const DropZone = () => {
 
 			{/* Modality selector */}
 			<div>
-				<p className={cn(sectionLabel, "mb-3")}>Expected modalities</p>
+				<p className={cn(sectionLabel, "mb-3")}>Expected Modalities</p>
 				<div className="flex flex-wrap gap-2">
 					{MODALITIES.map((mod) => {
 						const selected = selectedModalities.has(mod);
@@ -270,20 +275,41 @@ export const DropZone = () => {
 				</div>
 			</div>
 
+			{blocked && (
+				<div
+					role="alert"
+					className="animate-fade-in space-y-1 rounded-md border border-destructive/30 bg-destructive/[0.06] px-4 py-3 text-[13px] text-destructive"
+				>
+					{unassigned.length > 0 && (
+						<p>
+							Rename or remove files marked Unassigned. The file name must
+							include FLAIR, T1, T1CE, or T2.
+						</p>
+					)}
+					{duplicated.length > 0 && (
+						<p>
+							Keep one file per modality. Remove the extra{" "}
+							{duplicated.join(", ")} file.
+						</p>
+					)}
+				</div>
+			)}
+
 			{/* Missing modality warning */}
 			{files.length > 0 && missingModalities.length > 0 && (
 				<div className="flex animate-fade-in items-start gap-3 rounded-md border border-warning/30 bg-warning/[0.06] px-4 py-3">
 					<AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
 					<div>
 						<p className="text-[13px] font-medium text-foreground">
-							Missing modalities
+							Missing Modalities
 						</p>
 						<p className="mt-0.5 text-[13px] text-muted-foreground">
-							The following expected modalities have not been uploaded:{" "}
+							Not added yet:{" "}
 							<strong className="font-mono font-medium text-foreground">
 								{missingModalities.join(", ")}
 							</strong>
-							. This may affect processing accuracy.
+							. Tumour segmentation needs all four; detection and classification
+							still run without them.
 						</p>
 					</div>
 				</div>
@@ -303,7 +329,7 @@ export const DropZone = () => {
 							className="-mr-2.5"
 							onClick={() => setFiles([])}
 						>
-							Clear all
+							Clear All
 						</Button>
 					</div>
 					<ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -334,10 +360,11 @@ export const DropZone = () => {
 								{file.status === "error" && (
 									<CircleAlert
 										className="h-4 w-4 text-destructive"
-										aria-label="Upload failed"
+										aria-label="Upload Failed"
 									/>
 								)}
 								<button
+									type="button"
 									onClick={() => removeFile(file.id)}
 									aria-label={`Remove ${file.name}`}
 									className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -356,7 +383,7 @@ export const DropZone = () => {
 					<Button
 						size="lg"
 						onClick={handleStartProcessing}
-						disabled={files.some((f) => f.status === "processing")}
+						disabled={blocked || files.some((f) => f.status === "processing")}
 					>
 						{files.some((f) => f.status === "processing") ? (
 							<Loader2 className="animate-spin" />
@@ -364,7 +391,7 @@ export const DropZone = () => {
 							<ArrowUpFromLine />
 						)}
 						{files.some((f) => f.status === "processing")
-							? "Processing..."
+							? "Uploading…"
 							: `Start Processing (${files.length} file${files.length > 1 ? "s" : ""})`}
 					</Button>
 				</div>

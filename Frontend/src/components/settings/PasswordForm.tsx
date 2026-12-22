@@ -77,7 +77,7 @@ export const PasswordForm = () => {
 			)}
 			<div className="flex justify-end">
 				<Button type="submit" disabled={saving}>
-					{saving ? "Updating..." : "Update Password"}
+					{saving ? "Updating…" : "Update Password"}
 				</Button>
 			</div>
 		</form>

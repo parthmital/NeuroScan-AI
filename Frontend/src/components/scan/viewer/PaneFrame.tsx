@@ -31,12 +31,10 @@ export const PaneFrame = ({
 	footer,
 	children,
 }: PaneFrameProps) => {
-	const label = maximised
-		? `Show all views`
-		: `Enlarge ${title.toLowerCase()} view`;
+	const label = maximised ? "Show All Views" : `Enlarge ${title} View`;
 	return (
 		<section
-			aria-label={`${title} view`}
+			aria-label={`${title} View`}
 			className={cn(
 				"flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-[#0a0a0a] text-white transition-[border-color,box-shadow] duration-150",
 				active

@@ -5,7 +5,7 @@ import { AuthShell } from "@/components/layout/AuthShell";
 
 const NotFound = () => (
 	<AuthShell
-		title="Page not found"
+		title="Page Not Found"
 		description="Error 404. The address may be mistyped, or the page has moved."
 	>
 		<Link to="/" className={buttonVariants({ variant: "outline" })}>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowUpFromLine, Pencil, Search, Trash2 } from "lucide-react";
+import { LoadError } from "@/components/layout/LoadError";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ModalityBadges } from "@/components/scan/ModalityBadges";
 import { PatientCell } from "@/components/scan/PatientCell";
@@ -35,12 +36,25 @@ const ScanLibrary = () => {
 	const [syncedQuery, setSyncedQuery] = useState(querySearch);
 	const [editingScan, setEditingScan] = useState<MRIScan | null>(null);
 	const [deletingScan, setDeletingScan] = useState<MRIScan | null>(null);
-	const { data: scans, isLoading } = useScans();
+	const { data: scans, isLoading, error, refetch } = useScans();
 
 	// A new ?search= value replaces whatever was typed.
 	if (querySearch !== syncedQuery) {
 		setSyncedQuery(querySearch);
 		setSearch(querySearch);
+	}
+
+	if (error && !scans) {
+		return (
+			<div className="space-y-6">
+				<PageHeader title={config.title} description={config.subtitle} />
+				<LoadError
+					title="Could Not Load Your Scans"
+					error={error}
+					onRetry={refetch}
+				/>
+			</div>
+		);
 	}
 
 	if (isLoading || !scans) {
@@ -65,7 +79,7 @@ const ScanLibrary = () => {
 						<Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 						<Input
 							type="search"
-							aria-label="Search scans"
+							aria-label="Search Scan Library"
 							placeholder={config.searchPlaceholder}
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
@@ -142,11 +156,19 @@ const ScanLibrary = () => {
 				{filtered.length === 0 && (
 					<div className="px-6 py-16 text-center">
 						<p className="text-sm font-medium text-foreground">
-							{config.noScansFound}
+							{scans.length === 0 ? "No Scans Yet" : config.noScansFound}
 						</p>
 						<p className="mt-1 text-[13px] text-muted-foreground">
-							{config.adjustFilters}
+							{scans.length === 0
+								? "Scans appear here after you upload an MRI study."
+								: config.adjustFilters}
 						</p>
+						{scans.length === 0 && (
+							<Button className="mt-5" onClick={() => navigate("/upload")}>
+								<ArrowUpFromLine />
+								Upload Scan
+							</Button>
+						)}
 					</div>
 				)}
 			</Card>

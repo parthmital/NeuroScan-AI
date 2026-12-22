@@ -77,7 +77,7 @@ describe("Login", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
 
-		const otp = await screen.findByLabelText("Authentication code");
+		const otp = await screen.findByLabelText("Authentication Code");
 		fireEvent.change(otp, { target: { value: "000000" } });
 		fireEvent.click(screen.getByRole("button", { name: /verify/i }));
 		expect(await screen.findByRole("alert")).toHaveTextContent(

@@ -247,6 +247,7 @@ export const windowFromBounds = (
 });
 
 export type WindowPreset = "auto" | "full" | "tight";
+export type ContrastPreset = WindowPreset | "custom";
 
 /** Windows suited to MRI, whose intensities have no fixed units. */
 export const presetWindow = (

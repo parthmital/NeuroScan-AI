@@ -20,7 +20,9 @@ interface ScanDialogProps {
 }
 
 const errorText = (error: unknown) =>
-	error instanceof Error ? error.message : "Something went wrong. Try again.";
+	error instanceof Error
+		? error.message
+		: "The request failed. Check your connection, then try again.";
 
 export const EditScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 	const [form, setForm] = useState({ patientName: "", patientId: "" });
@@ -45,7 +47,7 @@ export const EditScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 		}
 		try {
 			await updateScan.mutateAsync({ id: scan.id, ...form });
-			toast.success("Scan details updated");
+			toast.success("Scan details updated.");
 			onClose();
 		} catch (err) {
 			setError(errorText(err));
@@ -99,7 +101,7 @@ export const EditScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 							Cancel
 						</Button>
 						<Button type="submit" disabled={updateScan.isPending}>
-							{updateScan.isPending ? "Saving..." : "Save Changes"}
+							{updateScan.isPending ? "Saving…" : "Save Changes"}
 						</Button>
 					</DialogFooter>
 				</form>
@@ -115,7 +117,7 @@ export const DeleteScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 		if (!scan) return;
 		try {
 			await deleteScan.mutateAsync(scan.id);
-			toast.success("Scan deleted");
+			toast.success("Scan deleted.");
 			onClose();
 		} catch (err) {
 			toast.error(errorText(err));
@@ -126,7 +128,7 @@ export const DeleteScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 		<Dialog open={scan !== null} onOpenChange={(open) => !open && onClose()}>
 			<DialogContent onClick={(e) => e.stopPropagation()}>
 				<DialogHeader>
-					<DialogTitle>Delete this scan?</DialogTitle>
+					<DialogTitle>Delete This Scan?</DialogTitle>
 					<DialogDescription>
 						{scan
 							? `The MRI files and results for ${scan.patientName} (${scan.patientId}) will be permanently deleted.`
@@ -142,7 +144,7 @@ export const DeleteScanDialog = ({ scan, onClose }: ScanDialogProps) => {
 						onClick={confirmDelete}
 						disabled={deleteScan.isPending}
 					>
-						{deleteScan.isPending ? "Deleting..." : "Delete Scan"}
+						{deleteScan.isPending ? "Deleting…" : "Delete Scan"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

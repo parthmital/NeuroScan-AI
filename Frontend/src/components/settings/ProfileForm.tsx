@@ -32,7 +32,7 @@ const FIELDS: {
 		id: "title",
 		label: "Professional Title",
 		autoComplete: "organization-title",
-		placeholder: "e.g. Chief Neuroradiologist",
+		placeholder: "Chief Neuroradiologist",
 	},
 	{ id: "department", label: "Department", autoComplete: "off" },
 	{
@@ -133,7 +133,7 @@ export const ProfileForm = ({ user }: { user: User }) => {
 				<CardFooter className="justify-end">
 					<Button type="submit" size="sm" disabled={saving}>
 						<Save />
-						{saving ? "Saving..." : "Save Changes"}
+						{saving ? "Saving…" : "Save Changes"}
 					</Button>
 				</CardFooter>
 			</form>

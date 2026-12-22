@@ -3,19 +3,21 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import type { SlabMode, Slab } from "./slicing";
-import { formatValue } from "./tools";
+import {
+	formatValue,
+	type CutPlane,
+	type RenderPreset,
+	type RenderSettings,
+} from "./tools";
 import {
 	HISTOGRAM_BINS,
 	windowBounds,
 	type IntensityWindow,
+	type ContrastPreset,
 	type Volume,
 	type WindowPreset,
 } from "./volume";
-import type { CutPlane, RenderPreset, RenderSettings } from "./VolumeView";
-
-export type ContrastPreset = WindowPreset | "custom";
 
 interface ViewerControlsProps {
 	volume: Volume;
@@ -34,7 +36,7 @@ interface ViewerControlsProps {
 
 const CONTRAST_PRESETS = [
 	{ value: "auto", label: "Auto" },
-	{ value: "full", label: "Full range" },
+	{ value: "full", label: "Full Range" },
 	{ value: "tight", label: "Tight" },
 ] as const;
 
@@ -87,7 +89,7 @@ const SliderRow = ({
 	disabled?: boolean;
 	onChange: (value: number) => void;
 }) => (
-	<div className={cn("space-y-2.5", disabled && "opacity-50")}>
+	<div className="space-y-2.5">
 		<div className="flex items-center justify-between gap-3">
 			<span className="text-[13px] font-medium text-foreground">{label}</span>
 			<span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -227,7 +229,7 @@ export const ViewerControls = ({
 			<div className="divide-y divide-border">
 				<Section title="Contrast">
 					<Segmented
-						aria-label="Contrast preset"
+						aria-label="Contrast Preset"
 						options={CONTRAST_PRESETS}
 						value={preset as WindowPreset}
 						onChange={onPresetChange}
@@ -261,7 +263,7 @@ export const ViewerControls = ({
 
 				<Section title="Slab">
 					<Segmented
-						aria-label="Slab mode"
+						aria-label="Slab Mode"
 						options={SLAB_MODES}
 						value={slab.mode}
 						onChange={(mode: SlabMode) => onSlabChange({ ...slab, mode })}
@@ -281,9 +283,9 @@ export const ViewerControls = ({
 					/>
 				</Section>
 
-				<Section title="3D view">
+				<Section title="3D View">
 					<Segmented
-						aria-label="3D rendering"
+						aria-label="3D Rendering"
 						options={renderPresets}
 						value={render.preset}
 						onChange={(value) => updateRender({ preset: value })}
@@ -309,10 +311,10 @@ export const ViewerControls = ({
 					/>
 					<div className="space-y-2.5">
 						<p className="text-[13px] font-medium text-foreground">
-							Cut at crosshair
+							Cut at Crosshair
 						</p>
 						<Segmented
-							aria-label="Cut at crosshair"
+							aria-label="Cut at Crosshair"
 							options={CUT_PLANES}
 							value={render.cut}
 							onChange={(cut: CutPlane) => updateRender({ cut })}
@@ -320,7 +322,7 @@ export const ViewerControls = ({
 						/>
 					</div>
 					<SwitchRow
-						label="Slice outlines"
+						label="Slice Outlines"
 						checked={render.outlines}
 						onChange={(outlines) => updateRender({ outlines })}
 					/>

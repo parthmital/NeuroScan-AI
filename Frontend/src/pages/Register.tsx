@@ -71,7 +71,7 @@ const FIELDS: {
 	{
 		id: "institution",
 		label: "Medical Institution",
-		placeholder: "General Hospital Center",
+		placeholder: "General Hospital",
 		autoComplete: "organization",
 		wide: true,
 	},
@@ -121,7 +121,7 @@ const Register = () => {
 				department: form.department.trim() || undefined,
 				institution: form.institution.trim() || undefined,
 			});
-			toast.success("Account created successfully!");
+			toast.success("Your account is ready.");
 			navigate("/");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Registration failed.");
@@ -132,7 +132,7 @@ const Register = () => {
 
 	return (
 		<AuthShell
-			title="Create your account"
+			title="Create Your Account"
 			description="For radiologists and clinicians reviewing MRI studies in NeuroScan."
 			className="max-w-[560px]"
 		>
@@ -186,7 +186,7 @@ const Register = () => {
 						<Loader2 className="animate-spin" />
 					) : (
 						<>
-							Complete Registration
+							Create Account
 							<ArrowRight />
 						</>
 					)}
@@ -198,7 +198,7 @@ const Register = () => {
 					to="/login"
 					className="font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
 				>
-					Sign in instead
+					Sign In
 				</Link>
 			</p>
 		</AuthShell>

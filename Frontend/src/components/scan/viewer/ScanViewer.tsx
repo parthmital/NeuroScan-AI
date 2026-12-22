@@ -1,163 +1,22 @@
-import {
-	useCallback,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-	type ReactNode,
-} from "react";
-import {
-	Camera,
-	Contrast,
-	Crosshair,
-	Eraser,
-	Hand,
-	LayoutGrid,
-	RotateCcw,
-	Ruler,
-	Square,
-	ZoomIn,
-	type LucideIcon,
-} from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
+import { LoadError } from "@/components/layout/LoadError";
 import { Segmented } from "@/components/ui/segmented";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { OverlayColors, Overlays } from "@/lib/types";
 import { SliceView } from "./SliceView";
-import { planeGeometry, PLANES, type Plane, type Slab } from "./slicing";
+import { formatValue } from "./tools";
 import {
-	formatValue,
-	type Measurement,
-	type Measurements,
-	type Tool,
-} from "./tools";
-import { useLabels, useVolume } from "./use-volume";
-import { ViewerControls, type ContrastPreset } from "./ViewerControls";
-import {
-	presetWindow,
-	sameGrid,
-	voxelIndex,
-	windowBounds,
-	type IntensityWindow,
-	type Vec3,
-	type Volume,
-	type WindowPreset,
-} from "./volume";
-import { VolumeView, type RenderSettings } from "./VolumeView";
+	PANE_NAMES,
+	PANES,
+	useViewerState,
+	type Pane,
+} from "./use-viewer-state";
+import { ViewerControls } from "./ViewerControls";
+import { ViewerToolbar } from "./ViewerToolbar";
+import { VolumeView } from "./VolumeView";
 
-type Pane = Plane | "3d";
-
-// Reading order of the grid: axial and 3D on top, coronal and sagittal below.
-const PANES: readonly Pane[] = ["axial", "3d", "coronal", "sagittal"];
-
-const PANE_OPTIONS = [
-	{ value: "axial", label: "Axial" },
-	{ value: "coronal", label: "Coronal" },
-	{ value: "sagittal", label: "Sagittal" },
-	{ value: "3d", label: "3D" },
-] as const;
-
-const TOOLS: { value: Tool; label: string; icon: LucideIcon }[] = [
-	{ value: "crosshair", label: "Crosshair: click to place", icon: Crosshair },
-	{ value: "pan", label: "Pan", icon: Hand },
-	{ value: "zoom", label: "Zoom: drag up or down", icon: ZoomIn },
-	{ value: "window", label: "Contrast: drag to adjust", icon: Contrast },
-	{ value: "ruler", label: "Measure distance", icon: Ruler },
-];
-
-const REGION_NAMES = ["", "Whole tumour", "Tumour core", "Enhancing tumour"];
-
-const NO_MEASUREMENTS: Measurements = {
-	axial: null,
-	coronal: null,
-	sagittal: null,
-};
-
-const DEFAULT_RENDER: Omit<RenderSettings, "threshold"> = {
-	preset: "tissue",
-	opacity: 0.6,
-	cut: "off",
-	outlines: true,
-	turntable: false,
-};
-
-const WIDE_QUERY = "(min-width: 768px)";
-
-const useIsWide = () =>
-	useSyncExternalStore(
-		(onChange) => {
-			const query = globalThis.matchMedia?.(WIDE_QUERY);
-			query?.addEventListener("change", onChange);
-			return () => query?.removeEventListener("change", onChange);
-		},
-		() => globalThis.matchMedia?.(WIDE_QUERY).matches ?? true,
-	);
-
-/** State that resets to a default whenever the volume changes. */
-const usePerVolume = <T,>(
-	volume: Volume | undefined,
-	initial: (v: Volume) => T,
-) => {
-	const [state, setState] = useState<{ source: Volume; value: T } | null>(null);
-	const value =
-		volume && (state?.source === volume ? state.value : initial(volume));
-	const set = useCallback(
-		(next: T) => volume && setState({ source: volume, value: next }),
-		[volume],
-	);
-	return [value, set] as const;
-};
-
-const autoThreshold = (volume: Volume) => {
-	const { lower, upper } = windowBounds(presetWindow(volume, "auto"));
-	return lower + (upper - lower) * 0.15;
-};
-
-const saveDataUrl = (url: string, filename: string) => {
-	const link = document.createElement("a");
-	link.href = url;
-	link.download = filename;
-	link.click();
-};
-
-const IconButton = ({
-	label,
-	icon: Icon,
-	pressed,
-	onClick,
-	className,
-}: {
-	label: string;
-	icon: LucideIcon;
-	pressed?: boolean;
-	onClick: () => void;
-	className?: string;
-}) => (
-	<Tooltip>
-		<TooltipTrigger asChild>
-			<button
-				type="button"
-				aria-label={label}
-				aria-pressed={pressed}
-				onClick={onClick}
-				className={cn(
-					"flex h-8 w-8 items-center justify-center rounded-[5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-					pressed &&
-						"bg-card text-foreground shadow-[0_1px_2px_hsl(220_20%_10%/0.12),0_0_0_1px_hsl(var(--border))]",
-					className,
-				)}
-			>
-				<Icon className="h-4 w-4" />
-			</button>
-		</TooltipTrigger>
-		<TooltipContent>{label}</TooltipContent>
-	</Tooltip>
+const PANE_OPTIONS = (["axial", "coronal", "sagittal", "3d"] as const).map(
+	(value) => ({ value, label: PANE_NAMES[value] }),
 );
 
 const PaneSkeleton = ({ children }: { children?: ReactNode }) => (
@@ -184,108 +43,21 @@ export const ScanViewer = ({
 	overlayColors,
 	aside,
 }: ScanViewerProps) => {
-	const [modality, setModality] = useState(modalities[0] ?? "FLAIR");
-	const volumeQuery = useVolume(scanId, modality);
-	const labelsQuery = useLabels(scanId, hasSegmentation);
-	const volume = volumeQuery.data;
-	const labels =
-		volume && labelsQuery.data && sameGrid(volume, labelsQuery.data)
-			? labelsQuery.data
-			: null;
-	const labelsMismatch = Boolean(volume && labelsQuery.data && !labels);
-
-	const [storedCrosshair, setCrosshair] = useState<Vec3 | null>(null);
-	const [windowState, setWindowState] = usePerVolume<{
-		window: IntensityWindow;
-		preset: ContrastPreset;
-	}>(volume, (v) => ({ window: presetWindow(v, "auto"), preset: "auto" }));
-	const [threshold, setThreshold] = usePerVolume(volume, autoThreshold);
-	const [invert, setInvert] = useState(false);
-	const [slab, setSlab] = useState<Slab>({ mode: "thin", thickness: 9 });
-	const [renderSettings, setRenderSettings] = useState(DEFAULT_RENDER);
-	const [tool, setTool] = useState<Tool>("crosshair");
-	const [layout, setLayout] = useState<"grid" | "single">("grid");
-	const [activePane, setActivePane] = useState<Pane>("axial");
-	const [resetToken, setResetToken] = useState(0);
-	const [measurements, setMeasurements] = useState(NO_MEASUREMENTS);
-	const captures = useRef<Partial<Record<Pane, () => Promise<string>>>>({});
-
-	const isWide = useIsWide();
-	const single = layout === "single" || !isWide;
-
-	const geometries = useMemo(
-		() =>
-			volume &&
-			(Object.fromEntries(
-				PLANES.map((plane) => [
-					plane,
-					planeGeometry(plane, volume.dims, volume.spacing),
-				]),
-			) as Record<Plane, ReturnType<typeof planeGeometry>>),
-		[volume],
-	);
-
-	// Keeps the crosshair where it was when switching between same-sized modalities.
-	const crosshair: Vec3 | null = volume
-		? storedCrosshair &&
-			storedCrosshair.every((value, axis) => value < volume.dims[axis])
-			? storedCrosshair
-			: (volume.dims.map((d) => Math.floor(d / 2)) as Vec3)
-		: null;
-
-	const registerCapture = useMemo(
-		() =>
-			Object.fromEntries(
-				PANES.map((pane) => [
-					pane,
-					(capture: (() => Promise<string>) | null) => {
-						if (capture) captures.current[pane] = capture;
-						else delete captures.current[pane];
-					},
-				]),
-			) as Record<Pane, (capture: (() => Promise<string>) | null) => void>,
-		[],
-	);
-
-	const setMeasurement = useCallback(
-		(plane: Plane) => (measurement: Measurement | null) =>
-			setMeasurements((current) => ({ ...current, [plane]: measurement })),
-		[],
-	);
-
-	const setWindow = useCallback(
-		(window: IntensityWindow) => setWindowState({ window, preset: "custom" }),
-		[setWindowState],
-	);
-
-	const applyPreset = (preset: WindowPreset) =>
-		volume && setWindowState({ window: presetWindow(volume, preset), preset });
-
-	const saveImage = async () => {
-		const capture = captures.current[activePane];
-		try {
-			const url = capture && (await capture());
-			if (!url) throw new Error();
-			saveDataUrl(url, `${scanId}-${modality.toLowerCase()}-${activePane}.png`);
-		} catch {
-			toast.error("Could not save this view as an image");
-		}
-	};
-
-	const toggleMaximise = (pane: Pane) => {
-		setActivePane(pane);
-		setLayout(layout === "single" ? "grid" : "single");
-	};
-
-	const hasMeasurements = Object.values(measurements).some(Boolean);
-	const value =
-		volume && crosshair
-			? volume.data[voxelIndex(volume.dims, crosshair)]
-			: null;
-	const region =
-		labels && crosshair
-			? REGION_NAMES[labels.data[voxelIndex(labels.dims, crosshair)]]
-			: "";
+	const viewer = useViewerState(scanId, modalities, hasSegmentation);
+	const {
+		modality,
+		volumeQuery,
+		volume,
+		labels,
+		geometries,
+		crosshair,
+		value,
+		region,
+		windowState,
+		single,
+		activePane,
+		setActivePane,
+	} = viewer;
 
 	const renderPane = (pane: Pane) => {
 		if (!volume || !crosshair || !geometries || !windowState) return null;
@@ -293,11 +65,13 @@ export const ScanViewer = ({
 			active: activePane === pane,
 			onActivate: () => setActivePane(pane),
 			maximised: single,
-			onToggleMaximise: isWide ? () => toggleMaximise(pane) : undefined,
-			registerCapture: registerCapture[pane],
-			resetToken,
+			onToggleMaximise: viewer.isWide
+				? () => viewer.toggleMaximise(pane)
+				: undefined,
+			registerCapture: viewer.registerCapture[pane],
+			resetToken: viewer.resetToken,
 			window: windowState.window,
-			invert,
+			invert: viewer.invert,
 			overlays,
 			overlayColors,
 			volume,
@@ -305,23 +79,18 @@ export const ScanViewer = ({
 			crosshair,
 		};
 		if (pane === "3d") {
-			return (
-				<VolumeView
-					{...shared}
-					settings={{ ...renderSettings, threshold: threshold ?? 0 }}
-				/>
-			);
+			return <VolumeView {...shared} settings={viewer.render} />;
 		}
 		return (
 			<SliceView
 				{...shared}
 				geometry={geometries[pane]}
-				onCrosshairChange={setCrosshair}
-				onWindowChange={setWindow}
-				slab={slab}
-				tool={tool}
-				measurement={measurements[pane]}
-				onMeasurementChange={setMeasurement(pane)}
+				onCrosshairChange={viewer.setCrosshair}
+				onWindowChange={viewer.setWindow}
+				slab={viewer.slab}
+				tool={viewer.tool}
+				measurement={viewer.measurements[pane]}
+				onMeasurementChange={viewer.setMeasurement(pane)}
 			/>
 		);
 	};
@@ -332,74 +101,11 @@ export const ScanViewer = ({
 	return (
 		<div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
 			<div className="min-w-0 space-y-3">
-				<div className="flex flex-wrap items-center gap-2">
-					{modalities.length > 1 && (
-						<Segmented
-							aria-label="Modality"
-							options={modalities.map((m) => ({ value: m, label: m }))}
-							value={modality}
-							onChange={setModality}
-						/>
-					)}
-					<div
-						role="group"
-						aria-label="Mouse tool"
-						className="inline-flex h-9 items-center rounded-md border border-border bg-muted/60 p-0.5"
-					>
-						{TOOLS.map((t) => (
-							<IconButton
-								key={t.value}
-								label={t.label}
-								icon={t.icon}
-								pressed={tool === t.value}
-								onClick={() => setTool(t.value)}
-							/>
-						))}
-					</div>
-					<div className="ml-auto flex items-center gap-1">
-						{hasMeasurements && (
-							<IconButton
-								label="Clear measurements"
-								icon={Eraser}
-								onClick={() => setMeasurements(NO_MEASUREMENTS)}
-							/>
-						)}
-						<IconButton
-							label="Reset zoom, pan, and camera"
-							icon={RotateCcw}
-							onClick={() => setResetToken((t) => t + 1)}
-						/>
-						<IconButton
-							label={`Save ${activePane === "3d" ? "3D" : activePane} view as PNG`}
-							icon={Camera}
-							onClick={saveImage}
-						/>
-						{isWide && (
-							<div
-								role="group"
-								aria-label="Layout"
-								className="ml-1 inline-flex h-9 items-center rounded-md border border-border bg-muted/60 p-0.5"
-							>
-								<IconButton
-									label="Four views"
-									icon={LayoutGrid}
-									pressed={layout === "grid"}
-									onClick={() => setLayout("grid")}
-								/>
-								<IconButton
-									label="One view"
-									icon={Square}
-									pressed={layout === "single"}
-									onClick={() => setLayout("single")}
-								/>
-							</div>
-						)}
-					</div>
-				</div>
+				<ViewerToolbar viewer={viewer} modalities={modalities} />
 
 				{single && (
 					<Segmented
-						aria-label="Visible view"
+						aria-label="Visible View"
 						options={PANE_OPTIONS}
 						value={activePane}
 						onChange={setActivePane}
@@ -408,29 +114,11 @@ export const ScanViewer = ({
 				)}
 
 				{failed ? (
-					<div
-						role="alert"
-						className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border px-6 text-center"
-					>
-						<div>
-							<p className="text-sm font-medium text-foreground">
-								Could not load the {modality} volume
-							</p>
-							<p className="mt-1 text-[13px] text-muted-foreground">
-								{volumeQuery.error instanceof Error
-									? volumeQuery.error.message
-									: "Check your connection and try again."}
-							</p>
-						</div>
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => volumeQuery.refetch()}
-						>
-							<RotateCcw />
-							Try again
-						</Button>
-					</div>
+					<LoadError
+						title={`Could Not Load the ${modality} Volume`}
+						error={volumeQuery.error}
+						onRetry={() => volumeQuery.refetch()}
+					/>
 				) : (
 					<div
 						aria-busy={loading}
@@ -499,12 +187,10 @@ export const ScanViewer = ({
 								</div>
 							)}
 						</dl>
-						{hasSegmentation && labelsQuery.isPending && (
-							<p role="status">Loading segmentation…</p>
-						)}
-						{(labelsMismatch || labelsQuery.isError) && (
+						{viewer.labelsPending && <p role="status">Loading segmentation…</p>}
+						{viewer.labelsUnavailable && (
 							<p role="status" className="text-warning">
-								Segmentation overlay unavailable for this modality
+								The segmentation overlay is unavailable for this modality.
 							</p>
 						)}
 					</div>
@@ -516,18 +202,15 @@ export const ScanViewer = ({
 					<ViewerControls
 						volume={volume}
 						window={windowState.window}
-						onWindowChange={setWindow}
+						onWindowChange={viewer.setWindow}
 						preset={windowState.preset}
-						onPresetChange={applyPreset}
-						invert={invert}
-						onInvertChange={setInvert}
-						slab={slab}
-						onSlabChange={setSlab}
-						render={{ ...renderSettings, threshold: threshold ?? 0 }}
-						onRenderChange={({ threshold: next, ...rest }) => {
-							setRenderSettings(rest);
-							setThreshold(next);
-						}}
+						onPresetChange={viewer.applyPreset}
+						invert={viewer.invert}
+						onInvertChange={viewer.setInvert}
+						slab={viewer.slab}
+						onSlabChange={viewer.setSlab}
+						render={viewer.render}
+						onRenderChange={viewer.setRender}
 						hasLabels={Boolean(labels)}
 					/>
 				) : (

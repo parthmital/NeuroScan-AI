@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { authApi, setUnauthorizedHandler } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { AuthContext } from "./auth-context";
@@ -47,8 +48,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 	const logout = async () => {
 		try {
 			await authApi.logout();
-		} finally {
 			clearSession();
+		} catch {
+			// The cookie is still valid, so showing the sign-in page would be misleading.
+			toast.error(
+				"Could not sign you out. Check your connection, then try again.",
+			);
 		}
 	};
 

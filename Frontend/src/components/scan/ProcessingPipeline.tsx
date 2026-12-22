@@ -1,5 +1,6 @@
 import { Check, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tumourTypeLabel } from "@/lib/scan-format";
 import type { PipelineStep, MRIScan } from "@/lib/types";
 
 interface ProcessingPipelineProps {
@@ -68,7 +69,7 @@ export const ProcessingPipeline = ({ scan }: ProcessingPipelineProps) => {
 		{
 			key: "detection",
 			label: "Detection",
-			description: "Analysing MRI for tumour presence",
+			description: "Checks one axial slice for a tumour.",
 			result:
 				scan.results?.detected !== undefined
 					? scan.results.detected
@@ -79,15 +80,17 @@ export const ProcessingPipeline = ({ scan }: ProcessingPipelineProps) => {
 		{
 			key: "classification",
 			label: "Classification",
-			description: "Determining tumour type and grade",
-			result: scan.results?.classification,
+			description: "Names the most likely tumour type.",
+			result: scan.results
+				? tumourTypeLabel(scan.results.classification)
+				: undefined,
 		},
 		{
 			key: "segmentation",
 			label: "Segmentation",
-			description: "Delineating tumour regions (WT, TC, ET)",
+			description: "Outlines the tumour regions (WT, TC, ET).",
 			result: scan.results
-				? `WT: ${scan.results.wtVolume}cm³ · TC: ${scan.results.tcVolume}cm³ · ET: ${scan.results.etVolume}cm³`
+				? `WT: ${scan.results.wtVolume} cm³ · TC: ${scan.results.tcVolume} cm³ · ET: ${scan.results.etVolume} cm³`
 				: undefined,
 		},
 	];
@@ -151,7 +154,7 @@ export const ProcessingPipeline = ({ scan }: ProcessingPipelineProps) => {
 								{status === "failed" && (
 									<div className="mt-2.5 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3 py-2">
 										<p className="text-xs font-medium text-destructive">
-											Processing failed. Check input data and retry.
+											Processing failed. Check the MRI files, then select Retry.
 										</p>
 									</div>
 								)}

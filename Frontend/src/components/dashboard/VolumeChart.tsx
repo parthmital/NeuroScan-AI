@@ -44,9 +44,9 @@ export const VolumeChart = () => {
 		}));
 
 	const legend = [
-		{ key: "WT", label: "Whole tumour", colour: overlayColors.wt },
-		{ key: "TC", label: "Tumour core", colour: overlayColors.tc },
-		{ key: "ET", label: "Enhancing", colour: overlayColors.et },
+		{ key: "WT", label: "Whole Tumour", colour: overlayColors.wt },
+		{ key: "TC", label: "Tumour Core", colour: overlayColors.tc },
+		{ key: "ET", label: "Enhancing Tumour", colour: overlayColors.et },
 	];
 
 	return (
@@ -85,8 +85,7 @@ export const VolumeChart = () => {
 									tick={TICK}
 									axisLine={false}
 									tickLine={false}
-									width={56}
-									unit=" cm³"
+									width={40}
 								/>
 								<Tooltip
 									cursor={{ fill: "hsl(var(--muted))" }}
@@ -118,7 +117,7 @@ export const VolumeChart = () => {
 								/>
 								<Bar
 									dataKey="et"
-									name="Enhancing"
+									name="Enhancing Tumour"
 									fill={overlayColors.et}
 									radius={[2, 2, 0, 0]}
 								/>

@@ -75,14 +75,14 @@ export const SegmentationControls = ({
 			<div className="border-t border-border px-5 py-4">
 				<div className="mb-3 flex items-center justify-between">
 					<p className="text-[13px] font-medium text-foreground">
-						Overlay opacity
+						Overlay Opacity
 					</p>
 					<span className="font-mono text-xs text-muted-foreground tabular-nums">
 						{Math.round(overlays.opacity * 100)}%
 					</span>
 				</div>
 				<Slider
-					aria-label="Overlay opacity"
+					aria-label="Overlay Opacity"
 					value={[overlays.opacity]}
 					onValueChange={([v]) => setOpacity(v)}
 					min={0}

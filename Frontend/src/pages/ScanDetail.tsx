@@ -7,13 +7,19 @@ import { SegmentationControls } from "@/components/scan/SegmentationControls";
 import { ProcessingPipeline } from "@/components/scan/ProcessingPipeline";
 import { ModalityBadges } from "@/components/scan/ModalityBadges";
 import { ResultStatus } from "@/components/scan/ResultStatus";
+import { LoadError } from "@/components/layout/LoadError";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api";
 import { APP_CONFIG } from "@/lib/config";
-import { formatPercent, isInProgress } from "@/lib/scan-format";
+import {
+	formatPercent,
+	isInProgress,
+	tumourTypeLabel,
+} from "@/lib/scan-format";
 import { useOverlayColors } from "@/hooks/use-overlay-colors";
 import { useReportDownload } from "@/hooks/use-report-download";
 import { useRetryScan, useScan } from "@/hooks/use-scans";
@@ -53,7 +59,7 @@ const sectionLabel =
 const ScanDetail = () => {
 	const { id } = useParams();
 	const navigate = useNavigate();
-	const { data: scan, isLoading, isError } = useScan(id);
+	const { data: scan, isLoading, error, refetch } = useScan(id);
 	const { colors: overlayColors } = useOverlayColors();
 	const { pending, openPdf, downloadCsv } = useReportDownload();
 	const retryScan = useRetryScan();
@@ -69,7 +75,7 @@ const ScanDetail = () => {
 		return (
 			<div
 				role="status"
-				aria-label="Loading scan"
+				aria-label="Loading Scan"
 				className="animate-pulse space-y-6"
 			>
 				<div className="h-8 w-20 rounded-md bg-muted" />
@@ -79,14 +85,26 @@ const ScanDetail = () => {
 		);
 	}
 
-	if (isError || !scan) {
+	const missing =
+		error instanceof ApiError && (error.status === 404 || error.status === 422);
+	if (error && !scan && !missing) {
+		return (
+			<LoadError
+				title="Could Not Load This Scan"
+				error={error}
+				onRetry={refetch}
+			/>
+		);
+	}
+
+	if (!scan) {
 		return (
 			<div className="py-24 text-center">
 				<p className="text-base font-semibold text-foreground">
-					Scan not found
+					Scan Not Found
 				</p>
 				<p className="mt-1 text-sm text-muted-foreground">
-					The requested scan could not be located.
+					It may have been deleted, or it belongs to another account.
 				</p>
 				<Button
 					variant="outline"
@@ -105,9 +123,13 @@ const ScanDetail = () => {
 	const retry = async () => {
 		try {
 			await retryScan.mutateAsync(scan.id);
-			toast.success("Scan queued for processing");
+			toast.success("The scan is queued for processing.");
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Retry failed");
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Could not retry this scan. Try again.",
+			);
 		}
 	};
 
@@ -116,6 +138,7 @@ const ScanDetail = () => {
 			<PageHeader
 				back={{ label: config.backButton, onClick: () => navigate(-1) }}
 				title={scan.patientName}
+				tabTitle="Scan Details"
 				description={
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 						<span className="font-mono text-xs tabular-nums">
@@ -217,13 +240,13 @@ const ScanDetail = () => {
 										<dl className="divide-y divide-border px-5 py-1">
 											<Row label="Classification">
 												<span className="font-sans">
-													{scan.results.classification}
+													{tumourTypeLabel(scan.results.classification)}
 												</span>
 											</Row>
 											<Row label="Confidence">
 												{formatPercent(scan.results.confidence)}
 											</Row>
-											<Row label="Total volume">
+											<Row label="Total Volume">
 												{scan.results.tumorVolume} cm³
 											</Row>
 											<Row label="WT / TC / ET">
@@ -287,7 +310,7 @@ const ScanDetail = () => {
 										{config.findingsTitle}
 									</h3>
 									<dl className="divide-y divide-border border-y border-border">
-										<Row label="Tumour detected">
+										<Row label="Tumour Detected">
 											<span
 												className={cn(
 													"font-sans font-semibold",
@@ -299,10 +322,10 @@ const ScanDetail = () => {
 										</Row>
 										<Row label="Classification">
 											<span className="font-sans">
-												{results.classification}
+												{tumourTypeLabel(results.classification)}
 											</span>
 										</Row>
-										<Row label="Confidence score">
+										<Row label="Confidence">
 											{formatPercent(results.confidence)}
 										</Row>
 									</dl>
@@ -346,7 +369,7 @@ const ScanDetail = () => {
 									) : (
 										<Download />
 									)}
-									{pending === "csv" ? "Preparing..." : config.exportCSV}
+									{pending === "csv" ? "Preparing…" : config.exportCSV}
 								</Button>
 							</div>
 						</Card>

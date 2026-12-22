@@ -1,5 +1,19 @@
 import type { Plane } from "./slicing";
 
+export type RenderPreset = "tissue" | "tumour" | "mip";
+export type CutPlane = "off" | Plane;
+
+export interface RenderSettings {
+	preset: RenderPreset;
+	/** Intensity below which tissue is fully transparent. */
+	threshold: number;
+	/** Peak tissue opacity, 0-1. */
+	opacity: number;
+	cut: CutPlane;
+	outlines: boolean;
+	turntable: boolean;
+}
+
 export type Tool = "crosshair" | "pan" | "zoom" | "window" | "ruler";
 
 /** A distance measured on one slice, in image pixel coordinates. */

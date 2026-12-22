@@ -7,6 +7,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { onRadioGroupKeyDown } from "@/components/ui/radio-keys";
 import { useOverlayColors } from "@/hooks/use-overlay-colors";
 import { isDarkTheme, setTheme } from "@/lib/theme";
 import type { TumourRegion } from "@/lib/types";
@@ -47,6 +48,7 @@ const ThemeOption = ({
 		type="button"
 		role="radio"
 		aria-checked={selected}
+		tabIndex={selected ? 0 : -1}
 		onClick={onSelect}
 		className={cn(
 			"flex items-center gap-3 rounded-md border p-3.5 text-left transition-[border-color,box-shadow] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
@@ -87,14 +89,13 @@ export const AppearanceSettings = () => {
 			<Card>
 				<CardHeader className="flex-col items-start justify-center gap-0.5">
 					<CardTitle>Theme</CardTitle>
-					<CardDescription>
-						Customise the application appearance.
-					</CardDescription>
+					<CardDescription>Applies to this browser.</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<div
 						role="radiogroup"
 						aria-label="Theme"
+						onKeyDown={onRadioGroupKeyDown}
 						className="grid grid-cols-1 gap-3 sm:grid-cols-2"
 					>
 						<ThemeOption
@@ -102,14 +103,14 @@ export const AppearanceSettings = () => {
 							onSelect={() => chooseTheme(false)}
 							icon={<Sun className="h-4 w-4" />}
 							title="Light"
-							description="Clean and bright interface"
+							description="For well-lit rooms."
 						/>
 						<ThemeOption
 							selected={dark}
 							onSelect={() => chooseTheme(true)}
 							icon={<Moon className="h-4 w-4" />}
 							title="Dark"
-							description="Optimised for low-light reading"
+							description="For low-light reading rooms."
 						/>
 					</div>
 				</CardContent>
@@ -119,7 +120,8 @@ export const AppearanceSettings = () => {
 				<CardHeader className="flex-col items-start justify-center gap-0.5">
 					<CardTitle>Overlay Defaults</CardTitle>
 					<CardDescription>
-						Set default segmentation overlay colours.
+						Colours for tumour regions in the viewer and charts, saved in this
+						browser.
 					</CardDescription>
 				</CardHeader>
 				<ul className="divide-y divide-border">
@@ -133,11 +135,17 @@ export const AppearanceSettings = () => {
 							</span>
 							<div
 								role="radiogroup"
-								aria-label={`${region.label} colour`}
+								aria-label={`${region.label} Colour`}
+								onKeyDown={onRadioGroupKeyDown}
 								className="flex flex-wrap gap-1.5"
 							>
-								{SWATCHES.map((swatch) => {
+								{SWATCHES.map((swatch, index) => {
 									const selected = colors[region.id] === swatch.hex;
+									// A saved colour outside the palette leaves the first swatch reachable.
+									const reachable =
+										selected ||
+										(index === 0 &&
+											!SWATCHES.some((s) => s.hex === colors[region.id]));
 									return (
 										<button
 											key={swatch.hex}
@@ -145,6 +153,7 @@ export const AppearanceSettings = () => {
 											role="radio"
 											aria-checked={selected}
 											aria-label={swatch.name}
+											tabIndex={reachable ? 0 : -1}
 											onClick={() => setColor(region.id, swatch.hex)}
 											className={cn(
 												"flex h-6 w-6 items-center justify-center rounded-[5px] ring-offset-2 ring-offset-card transition-shadow focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",

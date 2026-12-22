@@ -95,7 +95,7 @@ export const AppSidebar = ({ onNavigate }: { onNavigate?: () => void }) => {
 						</div>
 						<button
 							onClick={logout}
-							aria-label="Log out"
+							aria-label="Sign Out"
 							className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
 						>
 							<LogOut className="h-4 w-4" />

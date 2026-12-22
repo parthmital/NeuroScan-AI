@@ -48,7 +48,7 @@ const Login = () => {
 				setNeedsOtp(true);
 				return;
 			}
-			toast.success(`Welcome back, ${result.user.fullName}`);
+			toast.success(`Welcome back, ${result.user.fullName}.`);
 			navigate(safeRedirect(location.state), { replace: true });
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Sign-in failed.");
@@ -59,7 +59,7 @@ const Login = () => {
 
 	return (
 		<AuthShell
-			title={needsOtp ? "Two-step verification" : "Sign in"}
+			title={needsOtp ? "Two-Factor Verification" : "Sign In"}
 			description={
 				needsOtp
 					? "Enter the code from your authenticator app to continue."
@@ -73,7 +73,7 @@ const Login = () => {
 					<Input
 						id="username"
 						type="text"
-						placeholder="drrebecca"
+						placeholder="arivera"
 						value={username}
 						onChange={(e) => setUsername(e.target.value)}
 						autoComplete="username"
@@ -94,7 +94,7 @@ const Login = () => {
 				</div>
 				{needsOtp && (
 					<div className="animate-fade-in space-y-1.5">
-						<Label htmlFor="otp">Authentication code</Label>
+						<Label htmlFor="otp">Authentication Code</Label>
 						<Input
 							id="otp"
 							inputMode="numeric"
@@ -145,17 +145,17 @@ const Login = () => {
 							setError(null);
 						}}
 					>
-						Use a different account
+						Use a Different Account
 					</Button>
 				)}
 			</form>
 			<p className="mt-8 border-t border-border pt-6 text-sm text-muted-foreground">
-				Don't have an account?{" "}
+				Don’t have an account?{" "}
 				<Link
 					to="/register"
 					className="font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
 				>
-					Create an account
+					Create an Account
 				</Link>
 			</p>
 		</AuthShell>

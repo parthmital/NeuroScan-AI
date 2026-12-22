@@ -11,7 +11,9 @@ import type { TwoFactorSetup, User } from "@/lib/types";
 type Step = "idle" | "confirm-password" | "scan-code" | "disable";
 
 const errorText = (error: unknown) =>
-	error instanceof Error ? error.message : "Something went wrong. Try again.";
+	error instanceof Error
+		? error.message
+		: "The request failed. Check your connection, then try again.";
 
 const CodeInput = ({
 	id,
@@ -130,7 +132,7 @@ export const TwoFactorSettings = ({ user }: { user: User }) => {
 							setStep(user.totpEnabled ? "disable" : "confirm-password")
 						}
 					>
-						{user.totpEnabled ? "Turn off" : "Set up"}
+						{user.totpEnabled ? "Turn Off" : "Set Up"}
 					</Button>
 				)}
 			</div>
@@ -142,9 +144,7 @@ export const TwoFactorSettings = ({ user }: { user: User }) => {
 					className="animate-fade-in space-y-3"
 				>
 					<div className="space-y-2">
-						<Label htmlFor="twofa-password">
-							Confirm your password to continue
-						</Label>
+						<Label htmlFor="twofa-password">Confirm Your Password</Label>
 						<Input
 							id="twofa-password"
 							type="password"
@@ -188,13 +188,13 @@ export const TwoFactorSettings = ({ user }: { user: User }) => {
 						</div>
 					</div>
 					<div className="space-y-2">
-						<Label htmlFor="twofa-enable-code">Code from the app</Label>
+						<Label htmlFor="twofa-enable-code">Authentication Code</Label>
 						<CodeInput id="twofa-enable-code" value={code} onChange={setCode} />
 					</div>
 					{errorLine}
 					<div className="flex gap-2">
 						<Button type="submit" size="sm" disabled={busy}>
-							Turn on
+							Turn On
 						</Button>
 						<Button type="button" size="sm" variant="ghost" onClick={reset}>
 							Cancel
@@ -221,7 +221,7 @@ export const TwoFactorSettings = ({ user }: { user: User }) => {
 							/>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="twofa-disable-code">Code from the app</Label>
+							<Label htmlFor="twofa-disable-code">Authentication Code</Label>
 							<CodeInput
 								id="twofa-disable-code"
 								value={code}
@@ -237,7 +237,7 @@ export const TwoFactorSettings = ({ user }: { user: User }) => {
 							variant="destructive"
 							disabled={busy}
 						>
-							Turn off
+							Turn Off
 						</Button>
 						<Button type="button" size="sm" variant="ghost" onClick={reset}>
 							Cancel

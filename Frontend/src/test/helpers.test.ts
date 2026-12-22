@@ -83,7 +83,7 @@ describe("useOverlayColors", () => {
 
 describe("scan formatting", () => {
 	it("labels results by status", () => {
-		expect(resultLabel(scan())).toBe("glioma");
+		expect(resultLabel(scan())).toBe("Glioma");
 		expect(
 			resultLabel(scan({ results: { ...scan().results!, detected: false } })),
 		).toBe("No Tumour");

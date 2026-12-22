@@ -123,7 +123,7 @@ export const RecentScans = () => {
 				</Table>
 				{scans.length === 0 && (
 					<div className="px-6 py-14 text-center">
-						<p className="text-sm font-medium text-foreground">No scans yet</p>
+						<p className="text-sm font-medium text-foreground">No Scans Yet</p>
 						<p className="mx-auto mt-1 max-w-xs text-[13px] text-muted-foreground">
 							Upload an MRI study to run detection, classification, and
 							segmentation.

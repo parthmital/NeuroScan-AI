@@ -1,10 +1,12 @@
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { RecentScans } from "@/components/dashboard/RecentScans";
 import { VolumeChart } from "@/components/dashboard/VolumeChart";
+import { LoadError } from "@/components/layout/LoadError";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ArrowUpFromLine } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useScans } from "@/hooks/use-scans";
 import { APP_CONFIG as config } from "@/lib/config";
 
 import { useAuth } from "@/components/auth/useAuth";
@@ -12,6 +14,7 @@ import { useAuth } from "@/components/auth/useAuth";
 const Index = () => {
 	const navigate = useNavigate();
 	const { user } = useAuth();
+	const { data: scans, error, refetch } = useScans();
 
 	if (!user) {
 		return (
@@ -40,16 +43,26 @@ const Index = () => {
 				}
 			/>
 
-			<StatsCards />
+			{error && !scans ? (
+				<LoadError
+					title="Could Not Load Your Scans"
+					error={error}
+					onRetry={refetch}
+				/>
+			) : (
+				<>
+					<StatsCards />
 
-			<div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-				<div className="min-w-0 xl:col-span-2">
-					<RecentScans />
-				</div>
-				<div className="min-w-0">
-					<VolumeChart />
-				</div>
-			</div>
+					<div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+						<div className="min-w-0 xl:col-span-2">
+							<RecentScans />
+						</div>
+						<div className="min-w-0">
+							<VolumeChart />
+						</div>
+					</div>
+				</>
+			)}
 		</div>
 	);
 };

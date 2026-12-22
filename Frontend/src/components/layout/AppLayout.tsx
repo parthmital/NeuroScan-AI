@@ -25,6 +25,12 @@ export const AppLayout = () => {
 
 	return (
 		<div className="min-h-screen bg-background">
+			<a
+				href="#main-content"
+				className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+			>
+				Skip to Main Content
+			</a>
 			{/* Sidebar: fixed column on large screens */}
 			<div className="fixed inset-y-0 left-0 z-40 hidden w-60 border-r border-sidebar-border lg:block">
 				<AppSidebar />
@@ -51,7 +57,7 @@ export const AppLayout = () => {
 				<header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md sm:px-6 lg:px-10">
 					<button
 						onClick={() => setMenuOpen(true)}
-						aria-label="Open navigation"
+						aria-label="Open Navigation"
 						className="-ml-1.5 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
 					>
 						<Menu className="h-5 w-5" />
@@ -60,7 +66,7 @@ export const AppLayout = () => {
 						<Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 						<Input
 							type="search"
-							aria-label="Search scans"
+							aria-label="Search All Scans"
 							placeholder={APP_CONFIG.dashboard.searchPlaceholder}
 							className="h-8 bg-card pl-8 text-[13px]"
 							value={searchQuery}
@@ -78,7 +84,7 @@ export const AppLayout = () => {
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
 								<button
-									aria-label="Account menu"
+									aria-label={`${initials(user?.fullName ?? "")} Account Menu`}
 									className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card font-mono text-[11px] font-medium text-foreground transition-colors hover:border-foreground/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									{initials(user?.fullName ?? "")}
@@ -103,7 +109,7 @@ export const AppLayout = () => {
 									className="text-destructive focus:text-destructive [&_svg]:text-destructive"
 								>
 									<LogOut className="mr-2 h-4 w-4" />
-									<span>Log out</span>
+									<span>Sign Out</span>
 								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
@@ -113,8 +119,10 @@ export const AppLayout = () => {
 				{/* Main content */}
 				{/* Keyed by path so each page fades in when navigated to. */}
 				<main
+					id="main-content"
+					tabIndex={-1}
 					key={pathname}
-					className="mx-auto w-full max-w-[1320px] animate-fade-in px-4 py-8 sm:px-6 lg:px-10"
+					className="mx-auto w-full max-w-[1320px] animate-fade-in outline-hidden px-4 py-8 sm:px-6 lg:px-10"
 				>
 					<Outlet />
 				</main>
